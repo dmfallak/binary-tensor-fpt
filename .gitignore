@@ -1,0 +1,14 @@
+.lake/
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+*.egg-info/
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.toc
+paper/*.bbl
+paper/*.blg
