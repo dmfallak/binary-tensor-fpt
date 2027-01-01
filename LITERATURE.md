@@ -15,8 +15,8 @@ this repository.
   vanishing boxes $(X, Y, Z)$ with $T|_{X \times Y \times Z} = 0$.
 - **S. Kopparty, G. Moshkovitz, and J. Zuiddam (2023),** *Geometric rank of tensors and subrank
   of matrix multiplication*, Discrete Analysis 2023:1 (arXiv:2002.09472).
-  Introduces geometric rank $\mathrm{GR}(T) = \operatorname{codim}_{\overline{\mathbb F}}
-  \{(x, y) : T(x, y, -) = 0\}$ over an algebraically closed field and establishes its
+  Introduces geometric rank $\mathrm{GR}(T) = \mathrm{codim}_{\overline{\mathbb F}} \{(x, y) : T(x, y, -) = 0\}$
+  over an algebraically closed field and establishes its
   monotonicity, additivity, and comparison with slice rank and subrank.
 - **A. Cohen and G. Moshkovitz (2022),** *Structure vs. randomness for bilinear maps*,
   Discrete Analysis 2022:12, 21 pp. (arXiv:2102.04657).
@@ -64,8 +64,8 @@ this repository.
 - **S. Mac Lane (1939),** *Modular fields, I. Separating transcendence bases*, Duke Mathematical
   Journal 5(2): 372–393.
   Guarantees a separating transcendence basis for every finitely generated extension of the
-  perfect field $\mathbb F_2$, yielding $\dim_K \operatorname{Der}_{\mathbb F_2}(K, K) =
-  \operatorname{trdeg}_{\mathbb F_2}(K)$ in `BinaryTensorFPT.Generic`.
+  perfect field $\mathbb F_2$, yielding $\dim_K \mathrm{Der}_{\mathbb F_2}(K, K) = \mathrm{trdeg}_{\mathbb F_2}(K)$
+  in `BinaryTensorFPT.Generic`.
 - **D. Eisenbud (1995),** *Commutative Algebra with a View Toward Algebraic Geometry*, Graduate
   Texts in Mathematics 150, Springer; and **H. Matsumura (1986),** *Commutative Ring Theory*,
   Cambridge University Press.

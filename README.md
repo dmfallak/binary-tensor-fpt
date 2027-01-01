@@ -1,7 +1,10 @@
 # Deterministic FPT Algorithms for Slice Rank and Exact Geometric Rank of Binary 3-Tensors
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25868433.svg)](https://doi.org/10.5281/zenodo.25868433)
+
 This self-contained repository accompanies the paper *Deterministic FPT Algorithms for Slice Rank
-and Exact Geometric Rank of Binary 3-Tensors* (`paper/main.tex`). It contains:
+and Exact Geometric Rank of Binary 3-Tensors* (`paper/main.tex`,
+[Zenodo preprint DOI: 10.5281/zenodo.25868433](https://doi.org/10.5281/zenodo.25868433)). It contains:
 
 1. **`BinaryTensorFPT/`** — a Lean 4 (`v4.35.0` / Mathlib `v4.35.0`) formalization of the
    algebraic, probabilistic, and derandomization foundations with zero `sorry`, zero `admit`,
@@ -28,7 +31,7 @@ $\mathbb F_2$-vector spaces with ambient dimension parameter $N = \dim E + \dim 
   Given $T$ and an integer $b \ge 0$, if $\mathrm{SR}_{\mathbb F_2}(T) \le b$, a deterministic
   algorithm running in $2^{O(b)} N^{O(1)}$ bit operations outputs an explicit vanishing box
   $(X, Y, Z)$ with $T|_{X \times Y \times Z} = 0$ and
-  $\operatorname{codim} X + \operatorname{codim} Y + \operatorname{codim} Z \le 2b$
+  $\mathrm{codim}\, X + \mathrm{codim}\, Y + \mathrm{codim}\, Z \le 2b$
   (equivalently, a slice-rank decomposition of length at most $2b$). Every output is
   unconditionally sound, and a randomized companion achieves per-trial success probability at
   least $2^{-9b}$ in $O(b N^{O(1)})$ bit work.
@@ -41,7 +44,7 @@ $\mathbb F_2$-vector spaces with ambient dimension parameter $N = \dim E + \dim 
   operations.
 - **Supporting Theorem 3 (Independent Elementary Lean 4 Comparison).**
   For every binary 3-tensor $T$,
-  $$\mathrm{GR}(T) \le \mathrm{SR}_{\mathbb F_2}(T) \le \left\lfloor \frac{5}{2}\,\mathrm{GR}(T) \right\rfloor.$$
+  $\mathrm{GR}(T) \le \mathrm{SR}_{\mathbb F_2}(T) \le \lfloor \frac{5}{2}\,\mathrm{GR}(T) \rfloor$.
   T. S. Tomar (December 2026, aiXiv:2612.07478 / Hexagon:2612.04554 and aiXiv:2612.07817 /
   Hexagon:2612.04849) established $\mathrm{SR}_{\mathbb F}(T) \le \lfloor \frac{5}{2}\mathrm{GR}(T) \rfloor$
   over every perfect field $\mathbb F$. We provide an independent, elementary, GIT-free Lean 4 proof over
@@ -91,6 +94,7 @@ cd paper && pdflatex main.tex && pdflatex main.tex
 ## Authorship, AI-Assistance Disclosure, and License
 
 - **Author:** Devin Fallak (`dmfallak@gmail.com`).
+- **Preprint DOI:** [10.5281/zenodo.25868433](https://doi.org/10.5281/zenodo.25868433) (`v1.0.0`; all-versions concept DOI: [10.5281/zenodo.25868432](https://doi.org/10.5281/zenodo.25868432)).
 - **AI-Assistance Disclosure:** Large language model coding and reasoning assistants were used
   under the author's direction for proof exploration, Lean 4 formalization, Python reference
   implementation, and manuscript drafting. All mechanized claims are independently kernel-checked
