@@ -6,6 +6,8 @@ build-backend = "setuptools.build_meta"
 name = "binary-tensor-fpt"
 version = "0.1.0"
 description = "Deterministic FPT algorithms for slice rank and exact geometric rank of binary 3-tensors over F_2."
+authors = [{name = "Devin Fallak", email = "dmfallak@gmail.com"}]
+license = {text = "Apache-2.0"}
 requires-python = ">=3.11"
 dependencies = []
 

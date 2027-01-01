@@ -21,8 +21,8 @@ and Exact Geometric Rank of Binary 3-Tensors* (`paper/main.tex`). It contains:
 
 ## Main Results
 
-Let $T \colon U \times V \times W \to \mathbb F_2$ be a trilinear form on finite-dimensional
-$\mathbb F_2$-vector spaces with total dimension $N = \dim U + \dim V + \dim W$.
+Let $T \colon E \times F \times G \to \mathbb F_2$ be a trilinear form on finite-dimensional
+$\mathbb F_2$-vector spaces with ambient dimension parameter $N = \dim E + \dim F + \dim G + 2$.
 
 - **Main Theorem 1 (Deterministic FPT 2-Approximation for Binary Slice Rank).**
   Given $T$ and an integer $b \ge 0$, if $\mathrm{SR}_{\mathbb F_2}(T) \le b$, a deterministic
@@ -36,14 +36,15 @@ $\mathbb F_2$-vector spaces with total dimension $N = \dim U + \dim V + \dim W$.
   Given $T$ and an integer $g \ge 0$, a deterministic algorithm running in $2^{O(g)} N^{O(1)}$
   bit operations decides whether the Kopparty–Moshkovitz–Zuiddam geometric rank satisfies
   $\mathrm{GR}(T) \ge g$, and produces an explicit nested full-cube witness over an explicit
-  finite extension $\mathbb F_{2^r}$ when $\mathrm{GR}(T) \ge g$. Computing $\mathrm{GR}(T)$
-  exactly takes $2^{O(\mathrm{GR}(T))} N^{O(1)}$ deterministic bit operations.
+  finite extension $\mathbb F_{2^D}$ of degree $D = O(g + \log N)$ when $\mathrm{GR}(T) \ge g$.
+  Computing $\mathrm{GR}(T)$ exactly takes $2^{O(\mathrm{GR}(T))} N^{O(1)}$ deterministic bit
+  operations.
 - **Supporting Theorem 3 (Independent Elementary Lean 4 Comparison).**
   For every binary 3-tensor $T$,
   $$\mathrm{GR}(T) \le \mathrm{SR}_{\mathbb F_2}(T) \le \left\lfloor \frac{5}{2}\,\mathrm{GR}(T) \right\rfloor.$$
-  Tomar (December 2026, arXiv:2612.07478 / 2612.07817) established
-  $\mathrm{SR}_{\mathbb F}(T) \le \lfloor \frac{5}{2}\mathrm{GR}(T) \rfloor$ over every perfect
-  field $\mathbb F$. We provide an independent, elementary, GIT-free Lean 4 proof over
+  T. S. Tomar (December 2026, aiXiv:2612.07478 / Hexagon:2612.04554 and aiXiv:2612.07817 /
+  Hexagon:2612.04849) established $\mathrm{SR}_{\mathbb F}(T) \le \lfloor \frac{5}{2}\mathrm{GR}(T) \rfloor$
+  over every perfect field $\mathbb F$. We provide an independent, elementary, GIT-free Lean 4 proof over
   $\mathbb F_2$ via generating-tuple derivations, uniquely minimizing weighted flags with
   Frobenius descent, and asymmetric $(2, 1, 1)$ threshold rounding.
 
@@ -86,3 +87,14 @@ cd paper && pdflatex main.tex && pdflatex main.tex
 - `tests/verify_paper4a.py` — exhaustive small-dimension, obstruction, rebasing, and benchmark
   verification suite.
 - `paper/main.tex` — full manuscript.
+
+## Authorship, AI-Assistance Disclosure, and License
+
+- **Author:** Devin Fallak (`dmfallak@gmail.com`).
+- **AI-Assistance Disclosure:** Large language model coding and reasoning assistants were used
+  under the author's direction for proof exploration, Lean 4 formalization, Python reference
+  implementation, and manuscript drafting. All mechanized claims are independently kernel-checked
+  by Lean 4 (`lake build` and `lake env lean Verify.lean`, strictly standard axioms
+  `[propext, Classical.choice, Quot.sound]`), all executable claims are verified by
+  `tests/verify_paper4a.py`, and all written proofs have been audited by the author.
+- **License:** Licensed under the Apache License, Version 2.0 (see [LICENSE](LICENSE)).

@@ -19,26 +19,30 @@ this repository.
   \{(x, y) : T(x, y, -) = 0\}$ over an algebraically closed field and establishes its
   monotonicity, additivity, and comparison with slice rank and subrank.
 - **A. Cohen and G. Moshkovitz (2022),** *Structure vs. randomness for bilinear maps*,
-  Discrete Analysis 2022:12 (arXiv:2102.08529).
+  Discrete Analysis 2022:12, 21 pp. (arXiv:2102.04657).
   Connects contraction-rank / analytic-rank distributions of bilinear and trilinear maps over
-  finite fields (including $\mathbb F_2$) to slice and partition rank.
-- **A. Lampert (2025),** *An algebraic-geometric proof of the partition vs. analytic rank
-  relation*, Discrete Analysis 2025 (arXiv:2404.19704).
-  Develops algebraic-geometric methods comparing geometric, analytic, and slice/partition notions
-  of tensor rank over finite fields, including small characteristic.
-- **A. Tomar (December 2026),** *Comparing slice rank and geometric rank over perfect fields*,
-  arXiv:2612.07478 and arXiv:2612.07817.
+  finite fields (including $\mathbb F_2$) to slice and geometric rank.
+- **A. Lampert (2025),** *Slice rank and analytic rank for trilinear forms*,
+  Discrete Analysis 2025:25, 6 pp. (arXiv:2404.19704).
+  Gives an elementary proof of the linear upper bound on slice rank in terms of analytic rank
+  for trilinear forms over finite fields.
+- **T. S. Tomar (December 2026),** *Analytic, geometric, and slice rank of 3-tensors:
+  realisable oscillation patterns, cyclic-arc simplex tensors, and weighted $G$-stable rank
+  rounding*, aiXiv:2612.07478 / Hexagon:2612.04554; and *Higher-order slice-rank stability,
+  weighted $G$-stable rank rounding, non-commutative rank, and complete classification of
+  geometric rank $\le 3$ tensors*, aiXiv:2612.07817 / Hexagon:2612.04849.
   Proves $\mathrm{SR}_{\mathbb F}(T) \le \lfloor \frac{5}{2} \mathrm{GR}(T) \rfloor$ over
   every perfect field $\mathbb F$ (including $\mathbb F_2$). Our `BinaryTensorFPT.Asymmetric`
   and `BinaryTensorFPT.Descent` modules give an independent, elementary, GIT-free Lean 4 proof
   over $\mathbb F_2$ via generating-tuple derivations, uniquely minimizing weighted flags with
   Frobenius descent, and asymmetric $(2, 1, 1)$ threshold rounding.
-- **M. Nunley (December 2026),** *Approximating slice rank and geometric rank of tensors*,
-  Hexagon:2612.04434.
-  Establishes a polynomial-time $d/2$-approximation for slice rank over $\mathbb Q$ and
-  $\mathbb C$ alongside Unique-Games-based hardness of approximation, complementing our
-  deterministic $2^{O(b)} N^{O(1)}$ constructive 2-approximation for $\mathrm{SR}_{\mathbb F_2}(T) \le b$
-  and deterministic $2^{O(g)} N^{O(1)}$ exact computation of $\mathrm{GR}(T)$ over $\mathbb F_2$.
+- **J. Nunley (December 2026),** *Approximating slice rank with certificates and matching
+  Unique Games hardness*, Hexagon:2612.04434.
+  Establishes a deterministic polynomial-time $d/2$-approximation with checkable lower-bound
+  certificates for rational $d$-tensors (valid even over $\mathbb C$) alongside matching
+  Unique-Games hardness, complementing our deterministic $2^{O(b)} N^{O(1)}$ constructive
+  2-approximation for $\mathrm{SR}_{\mathbb F_2}(T) \le b$ and deterministic $2^{O(g)} N^{O(1)}$
+  exact computation of $\mathrm{GR}(T)$ over $\mathbb F_2$.
 
 ## 2. Small-Bias Sampling and Finite-Field Construction
 
