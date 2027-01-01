@@ -12,3 +12,4 @@ paper/*.fdb_latexmk
 paper/*.toc
 paper/*.bbl
 paper/*.blg
+paper/*.pdf

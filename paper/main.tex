@@ -1,0 +1,1035 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{placeins}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=green!40!black,urlcolor=blue!50!black]{hyperref}
+
+% Theorem environments
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Mathematical macros
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Fq}{\mathbb{F}_q}
+\newcommand{\Ft}{\mathbb{F}_2}
+\newcommand{\Ftbar}{\overline{\mathbb{F}}_2}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\SR}{\mathrm{SR}}
+\newcommand{\GR}{\mathrm{GR}}
+\newcommand{\GL}{\mathrm{GL}}
+\newcommand{\codim}{\operatorname{codim}}
+\newcommand{\rk}{\operatorname{rank}}
+\newcommand{\rad}{\operatorname{rad}}
+\newcommand{\trdeg}{\operatorname{trdeg}}
+\newcommand{\Der}{\operatorname{Der}}
+\newcommand{\Frac}{\operatorname{Frac}}
+\newcommand{\Soc}{\operatorname{Soc}}
+\newcommand{\Tor}{\operatorname{Tor}}
+\newcommand{\Hom}{\operatorname{Hom}}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\Span}{\operatorname{span}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\price}{\operatorname{price}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\lean}[1]{\texttt{\small #1}}
+
+\title{\textbf{Deterministic FPT Algorithms for Slice Rank and Exact Geometric Rank of Binary 3-Tensors}}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study the exact and approximate computation of slice rank $\SR_{\Ft}(T)$ and geometric rank $\GR(T)$ for arbitrary finite-dimensional 3-tensors $T \colon E \times F \times G \to \Ft$ over the binary field, parameterized by the target rank $b$ or $g$ with ambient dimension parameter $N = \dim E + \dim F + \dim G + 2$.
+
+First, we give a deterministic fixed-parameter tractable (FPT) $2$-approximation for binary slice rank: whenever $\SR_{\Ft}(T) \le b$, a purely binary linear-algebraic procedure outputs an explicit vanishing box $(X, Y, Z)$ with $T|_{X \times Y \times Z} = 0$ and $\codim X + \codim Y + \codim Z \le 2b$ (equivalently, an explicit slice decomposition of length at most $2b$) in $2^{O(b)} N^{O(1)}$ bit operations, specifically $2^{\frac{70}{3}b + O(\log^2(b+2))} + 2^{O(b)} N^{O(1)}$ bit operations. Every output is unconditionally sound. A randomized companion succeeds with probability at least $2^{-9b}$ per trial in $O(b N^{O(1)})$ bit work, and the same contractions yield an adaptive lower bound on $\SR_{\Ft}(T)$.
+
+Second, we give a deterministic FPT algorithm computing the Kopparty--Moshkovitz--Zuiddam geometric rank $\GR(T)$ over $\Ftbar$ exactly in $2^{O(\GR(T))} N^{O(1)}$ bit operations and space, deciding $\GR(T) \ge g$ in $2^{O(g)} N^{O(1)}$ bit operations and outputting an explicit nested full-cube witness over a deterministic quadratic extension tower $\F_{2^D}$ of degree $D = O(g + \log N)$. The algebraic core is a sharp zero-divisor degree bound $R = \sum_{i=1}^r (d_i - 1)$ valid for possibly nonreduced complete intersections in characteristic $2$, combined with a backtracking-free $3$-slot Vandermonde cube extension and a bigraded Koszul Hilbert-function test in degree $j + 1$.
+
+Third, Tomar (December 2026) proved $\SR_{\F}(T) \le \lfloor \frac{5}{2} \GR(T) \rfloor$ over every perfect field $\F$. We provide an independent, elementary, GIT-free proof over $\Ft$ that is mechanically verified in Lean~4, combining generating-tuple derivations via Mac Lane separating transcendence bases, uniquely minimizing weighted flags with Frobenius descent over imperfect extensions, and asymmetric $(2, 1, 1)$ threshold rounding. All core algebraic, probabilistic, and derandomization lemmas are formally verified in a standalone Lean~4 library (\lean{BinaryTensorFPT}, zero \lean{sorry}, zero custom axioms) accompanied by a pure-stdlib Python reference implementation.
+\end{abstract}
+
+\tableofcontents
+
+% ==============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Three-way tensors over small finite fields occupy a central position across additive combinatorics, algebraic complexity theory, and coding theory. Two structural invariants govern the low-rank geometry of a trilinear form $T \colon E \times F \times G \to \F$ on finite-dimensional vector spaces over a field $\F$:
+\begin{itemize}[leftmargin=1.5em]
+\item the \emph{slice rank} $\SR_{\F}(T)$, introduced by Tao~\cite{Tao2016} and developed in~\cite{BCCGNU2017}, which is the minimum number of terms in a decomposition of $T$ into rank-$1$-times-bilinear slices, equivalently the minimum total codimension $\codim X + \codim Y + \codim Z$ of a vanishing box $T|_{X \times Y \times Z} = 0$; and
+\item the \emph{geometric rank} $\GR(T)$, introduced by Kopparty, Moshkovitz, and Zuiddam~\cite{KMZ2023}, defined over an algebraically closed extension $k = \overline{\F}$ as the codimension of the bilinear incidence cone $\{(x, y) \in E_k \times F_k : T(x, y, -) = 0\}$.
+\end{itemize}
+Both invariants always satisfy $\GR(T) \le \SR_{\F}(T)$ and share fundamental properties (slot symmetry, monotonicity under linear restriction, radical invariance, and additivity on independent direct sums), yet they can diverge even for basic tensors: over $\Ft$, the $3$-dimensional alternating volume tensor has $\GR = 2$ and $\SR_{\Ft} = 3$, while $2 \times 2$ matrix multiplication has $\GR = 3$ and $\SR_{\Ft} = 4$.
+
+From a computational standpoint, computing or approximating $\SR_{\F}(T)$ and $\GR(T)$ over $\Ft$ poses characteristic difficulties absent over $\Q$ or $\C$. Over $\Ft$, zero loci of polynomial equations can be empty or radically smaller than their $\Ftbar$-closures, complete intersections of bilinear equations can be generically nonreduced in characteristic $2$, and standard symbolic elimination (Gr\"obner bases or minor-ideal heights) runs in doubly exponential time in the ambient dimension $N$. Recently, Nunley~\cite{Nunley2026} obtained a polynomial-time $d/2$-approximation for slice rank over $\Q$ and $\C$ alongside Unique-Games-based hardness of approximation, while Lampert~\cite{Lampert2025} and Cohen--Moshkovitz~\cite{CM2022} established sharp algebraic-geometric and analytic rank relations over finite fields. In December 2026, Tomar~\cite{Tomar2026a,Tomar2026b} proved the sharp bound $\SR_{\F}(T) \le \lfloor \frac{5}{2} \GR(T) \rfloor$ over every perfect field $\F$ (including $\Ft$).
+
+In this paper, we address the algorithmic question directly over $\Ft$ from the perspective of fixed-parameter tractability (FPT) in the rank parameter: given an explicit binary $3$-tensor $T$ of total ambient dimension parameter $N = \dim E + \dim F + \dim G + 2$, how fast can we deterministically extract an explicit binary slice-rank witness when $\SR_{\Ft}(T) \le b$, and how fast can we deterministically decide $\GR(T) \ge g$ or compute $\GR(T)$ exactly?
+
+\subsection{Main Results}
+
+Throughout, a binary $3$-tensor $T \colon E \times F \times G \to \Ft$ is given explicitly by its $n_1 \times n_2 \times n_3$ coefficient array in fixed bases, where $n_1 = \dim E$, $n_2 = \dim F$, $n_3 = \dim G$, and $N = n_1 + n_2 + n_3 + 2$.
+
+\begin{theorem}[Main Theorem 1: Deterministic FPT 2-Approximation for Binary Slice Rank]
+\label{thm:main1}
+There is a deterministic algorithm that, given an explicit binary $3$-tensor $T \colon E \times F \times G \to \Ft$ and an integer $b \ge 0$:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item runs in deterministic time $2^{\frac{70}{3} b + O(\log^2(b+2))} + 2^{O(b)} N^{O(1)}$ bit operations (in particular, $2^{O(b)} N^{O(1)}$ bit operations);
+\item if $\SR_{\Ft}(T) \le b$, outputs an explicit vanishing box $(X, Y, Z)$ with $T|_{X \times Y \times Z} = 0$ and $\codim X + \codim Y + \codim Z \le 2b$ (from which an explicit slice decomposition of length at most $2b$ follows in $O(N^3)$ bit operations); and
+\item is unconditionally sound: whenever the algorithm outputs $(X, Y, Z)$, the box genuinely satisfies $T|_{X \times Y \times Z} = 0$ and $\codim X + \codim Y + \codim Z \le 2b$, even if the promise $\SR_{\Ft}(T) \le b$ does not hold.
+\end{enumerate}
+Moreover, a randomized companion running in $O(b N^{O(1)})$ bit operations per trial outputs a verified vanishing box of cost at most $2b$ with probability at least $2^{-9b}$ whenever $\SR_{\Ft}(T) \le b$ (hence with error probability at most $e^{-s}$ after $s \cdot 2^{9b}$ independent trials).
+\end{theorem}
+
+Theorem~\ref{thm:main1} uses no algebraic geometry, no rank oracle, no field-extension descent, and no Gr\"obner basis computation: its sole auxiliary finite field $\F_{2^h}$ is used purely as a deterministic generator of $\varepsilon$-biased binary vectors. We are explicit about the trade-off between the deterministic and randomized constants: while the randomized companion succeeds in $2^{9b} N^{O(1)}$ expected bit operations, the deterministic tree incurs a larger single-exponential constant $\frac{70}{3} b \approx 23.33 b$ (plus $O(\log^2(b+2))$ in the exponent) due to the $1/32$ rank-ridge threshold and the $2^{2h}$ Vandermonde-dual sampler size.
+
+\begin{theorem}[Main Theorem 2: Deterministic FPT Exact Geometric Rank over $\Ft$]
+\label{thm:main2}
+There is a deterministic algorithm that, given an explicit binary $3$-tensor $T \colon E \times F \times G \to \Ft$ and an integer $g \ge 0$, decides whether $\GR(T) \ge g$ in $2^{O(g)} N^{O(1)}$ bit operations and space. Whenever $\GR(T) \ge g$, the algorithm outputs an explicit finite field $\F_{2^D}$ of degree $D = 2^{\lceil \log_2(\lceil \log_2(N 2^{g-1}) \rceil + 1) \rceil} = O(g + \log N)$ together with three lists of $g$ linearly independent vectors over $\F_{2^D}$ whose nested prefixes of every side $1 \le j \le g$ restrict $T$ to a $j \times j \times j$ cube of geometric rank $j$. Consequently, $\GR(T)$ can be computed exactly in $2^{O(\GR(T))} N^{O(1)}$ deterministic bit operations.
+\end{theorem}
+
+Notice that Theorem~\ref{thm:main2} requires no genericity assumption on $T$ and succeeds equally when intermediate incidence schemes are nonreduced or have no $\Ft$-rational continuation directions. Combining Theorem~\ref{thm:main2} with the comparison bound below also shows that binary slice rank $\SR_{\Ft}(T)$ can be approximated within factor $5/2$ deterministically in $2^{O(\GR(T))} N^{O(1)}$ time (without constructing a binary box), whereas Theorem~\ref{thm:main1} directly constructs a verified binary vanishing box of cost at most $2b$.
+
+\begin{theorem}[Supporting Theorem 3: Independent Elementary Lean~4 Comparison]
+\label{thm:main3}
+For every finite-dimensional binary $3$-tensor $T \colon E \times F \times G \to \Ft$,
+\begin{equation}
+\label{eq:comparison}
+\GR(T) \le \SR_{\Ft}(T) \le \left\lfloor \frac{5}{2}\,\GR(T) \right\rfloor.
+\end{equation}
+\end{theorem}
+
+\paragraph{Credit and positioning.}
+The upper bound $\SR_{\F}(T) \le \lfloor \frac{5}{2} \GR(T) \rfloor$ over every perfect field $\F$ (including $\Ft$) was proved by Tomar~\cite{Tomar2026a,Tomar2026b}. Our contribution in Theorem~\ref{thm:main3} is an independent, elementary, GIT-free proof over $\Ft$ that is fully mechanized in Lean~4 (up to the standard written identification of the generating-tuple score with $\GR(T)$ proved in Section~\ref{sec:bridge}). Together with Nunley's polynomial-time $d/2$-approximation and Unique-Games hardness over $\Q/\C$~\cite{Nunley2026} and Lampert's finite-field rank bounds~\cite{Lampert2025}, Theorems~\ref{thm:main1}--\ref{thm:main3} establish the fixed-parameter tractability landscape for both binary slice rank (constructive $2$-approximation) and exact geometric rank over $\Ft$.
+
+\subsection{Technical Overview}
+
+Three distinct algebraic mechanisms drive Theorems~\ref{thm:main1}, \ref{thm:main2}, and~\ref{thm:main3}:
+
+\paragraph{Active-quotient compression and translated rank sampling (Section~\ref{sec:slice-fpt}).}
+A naive branching search on contractions $M_1(x) = T(x, -, -)$ fails to be FPT if the direction space has dimension $N$, because multiplying a factor $N^{O(1)}$ at each of $O(\log b)$ branches produces $N^{O(\log b)}$ nodes. We resolve this in two stages. First, before branching, a greedy basis exchange in each slot isolates a retained space $D$ spanned by vectors of contraction rank at most $b(b+1)$ containing \emph{every} eligible witness plane; quotienting by flattening radicals reduces each slot dimension to at most $K(b) = b + 2b^2(b+1)$ regardless of $N$. Second, inside this $K(b)$-dimensional active quotient, we establish a rank-pair inequality $r + 2\rk(B|_{P \times Q}) \le \rk(B) + \rk(B + A)$ implying that the minimum simultaneous vanishing rectangle for any linear space of binary matrices costs at most $4$ times its mean rank. Consequently, when the remaining budget $B > 32$ is tight, any witness plane $X$ of codimension at most $B/3$ contains a high-rank shift $w$ with $\rk M_1(w) > 2\lfloor(B-1)/32\rfloor$. Testing the subspace-average function $f(v) = \1_X(v) 2^{-\rk M_1(v)}$ against its translate $f(v+w)$ over a Vandermonde-dual $\varepsilon$-biased set forces a sample $v \in X$ of rank strictly exceeding $\lfloor(B-1)/32\rfloor$. Passing to the left and right kernels of $M_1(v)$ decreases the budget geometrically by at least $B/32$ while doubling the lift cost to at most $2b$, yielding a search tree of size $2^{\frac{70}{3}b + O(\log^2(b+2))}$ completely free of ambient $N$-dependence.
+
+\paragraph{Backtracking-free nested cubes and nonreduced Gorenstein duality in characteristic $2$ (Section~\ref{sec:cubes}).}
+A $j$-cube of geometric rank $j$ has $j$ bilinear equations forming a regular sequence in $2j$ variables. Extending a valid $(j-1)$-cube to a $j$-cube requires avoiding at most $2^{j-1}$ irreducible components (by the refined B\'ezout bound) in each slot sequentially: first with slot $1$ as equations, then slot $2$, then slot $3$. Evaluating a Vandermonde curve at $(b-1)2^{j-1} + 1$ points over a quadratic extension tower $\F_{2^D}$ guarantees a valid next triple with zero backtracking. Testing whether the $j$-th quadric $f_j$ is a non-zero-divisor modulo $I = (f_1, \dots, f_{j-1})$ requires a degree bound on annihilators of zero divisors in $A = k[z_1, \dots, z_{2j}]/I$, which may be \emph{generically nonreduced} in characteristic $2$. We prove that every homogeneous zero divisor $f$ on any graded complete intersection $A = k[z_1,\dots,z_v]/(f_1,\dots,f_r)$ has a nonzero annihilator in degree $R = \sum (d_i - 1)$ by choosing a simultaneous homogeneous Noether normalization $B \hookrightarrow A$ that is \emph{separable} on a minimal prime $P \ni f$ (using perfectness of $k = \Ftbar$ and K\"ahler differentials), transporting the degree-$0$ field trace $\Tr_{\Frac(A/P)/\Frac(B)}$ across the graded Artinian Gorenstein socle pairing $\mu \colon A \to B$ of degree $-R$. For $r = j-1$ quadrics, $R = j-1$, reducing regularity to checking the exact Koszul Hilbert function in bidegrees $(p+1, q+1)$ with $p + q = j - 1$, where every matrix has at most $2^{3j}$ columns.
+
+\paragraph{Generating-tuple derivations, Frobenius descent, and asymmetric rounding (Section~\ref{sec:comparison}).}
+We identify $\GR(T)$ with the minimum of $n_1 - \trdeg_{\Ft} \Ft(\xi) + \rk M_1(\xi)$ over all generating tuples $\xi \in K^{n_1}$. Because $\Ft$ is perfect, Mac Lane's theorem furnishes a separating transcendence basis for $K/\Ft$, giving $\dim_K \Der_{\Ft}(K, K) = \trdeg_{\Ft}(K)$ and a tangent vanishing box over $K$ of costs $(n_1 - t, s, s)$. Assigning weights in $[0, 1]$ to basis axes and minimizing the asymmetric objective $2A + B + C$ with squared-norm tie-breaking yields a unique optimal weighted flag (proved via simultaneous adapted bases). Entrywise squaring fixes this unique flag even when $K$ is imperfect, and minimal-support pivot normalization descends every sublevel basis to $\Ft$. Rounding the descended binary weights with an asymmetric $(2, 1, 1)$ grid of thresholds produces a binary vanishing box of cost at most $\lfloor \frac{5}{2}(n_1 - t + s) \rfloor$.
+
+\paragraph{Mechanized verification and open-source artifact (Section~\ref{sec:verification}).}
+All core finite-dimensional algebra, probabilistic bounds, Vandermonde and Gorenstein-pairing lemmas, and the entire generating-tuple-to-binary-box chain are formalized in Lean~4 (\lean{v4.35.0}, Mathlib \lean{v4.35.0}) in the standalone repository \lean{binary\_tensor\_fpt} (19~modules, 3{,}651 lines, and the 200-line audit file \lean{Verify.lean}), relying strictly on the standard axioms \lean{[propext, Classical.choice, Quot.sound]}. Every written-only bridge and complexity proof appears in complete detail in Sections~\ref{sec:prelim}--\ref{sec:comparison} and is indexed in Table~\ref{tab:provenance}.
+
+% ==============================================================================
+\section{Preliminaries}
+\label{sec:prelim}
+
+Let $\Ft$ be the two-element field and $k = \Ftbar$ its algebraic closure. Let $E, F, G$ be finite-dimensional $\Ft$-vector spaces of dimensions $n_1, n_2, n_3 \ge 0$, and put $N = n_1 + n_2 + n_3 + 2$. A \emph{binary $3$-tensor} is a trilinear map $T \colon E \times F \times G \to \Ft$. For $x \in E$, the first-slot contraction $M_1(x) = T(x, -, -) \colon F \to G^*$ is a linear map (identified with an $n_2 \times n_3$ matrix in fixed bases); we define $M_2(y) = T(-, y, -)$ and $M_3(z) = T(-, -, z)$ analogously.
+
+For subspaces $X \le D \le E$, write $\price_D(X) = \dim_{\Ft} D - \dim_{\Ft} X$ for the relative codimension of $X$ in $D$, and $\codim X = \price_E(X)$. For a bilinear map $M \colon F \to G^*$ and subspaces $P \le F$, $Q \le G$, the left radical on $P \times Q$ is
+\[
+\rad(M; P, Q) = \{y \in P : M(y)(z) = 0 \text{ for all } z \in Q\},
+\]
+the right radical is $\rad(M^{\mathsf T}; Q, P)$, and the restricted rank is
+\[
+\rk(M; P, Q) = \dim_{\Ft} P - \dim_{\Ft} \rad(M; P, Q) = \dim_{\Ft} Q - \dim_{\Ft} \rad(M^{\mathsf T}; Q, P).
+\]
+A triple of subspaces $(X, Y, Z)$ with $X \le D$, $Y \le P$, $Z \le Q$ is a \emph{vanishing box} for $T$ on $(D, P, Q)$ if $T(x, y, z) = 0$ for all $(x, y, z) \in X \times Y \times Z$; its relative cost is $\price_D(X) + \price_P(Y) + \price_Q(Z)$.
+
+\subsection{Slice Rank and Vanishing Boxes}
+
+Over any field $\F$, a nonzero $3$-tensor $T \colon E \times F \times G \to \F$ is a \emph{slice} if it factors as $\alpha(x) B(y, z)$, $\beta(y) C(x, z)$, or $\gamma(z) D(x, y)$ for a linear functional and a bilinear form. The \emph{slice rank} $\SR_{\F}(T)$ is the minimum integer $r \ge 0$ such that $T$ is a sum of $r$ slices (with $\SR_{\F}(0) = 0$).
+
+\begin{proposition}[Vanishing-box equivalence~\cite{Tao2016,BCCGNU2017}]
+\label{prop:box-sr}
+For any field $\F$ and any finite-dimensional trilinear form $T \colon E \times F \times G \to \F$,
+\[
+\SR_{\F}(T) = \min\bigl\{\codim X + \codim Y + \codim Z : X \le E,\, Y \le F,\, Z \le G,\, T|_{X \times Y \times Z} = 0\bigr\}.
+\]
+Moreover, over $\Ft$, given an explicit vanishing box $(X, Y, Z)$ of total codimension $r$, an explicit slice decomposition of $T$ of length at most $r$ can be computed in $O(N^3)$ bit operations, and vice versa.
+\end{proposition}
+
+\begin{proof}
+If $T = \sum_{i=1}^a \alpha_i \otimes B_i + \sum_{j=1}^b \beta_j \otimes C_j + \sum_{k=1}^c \gamma_k \otimes D_k$, set $X = \bigcap_{i=1}^a \ker \alpha_i$, $Y = \bigcap_{j=1}^b \ker \beta_j$, and $Z = \bigcap_{k=1}^c \ker \gamma_k$. Then $T|_{X \times Y \times Z} = 0$ and $\codim X + \codim Y + \codim Z \le a + b + c$.
+
+Conversely, suppose $T|_{X \times Y \times Z} = 0$ with $\codim X = a$, $\codim Y = b$, $\codim Z = c$. Choose complementary decompositions $E = E' \oplus X$, $F = F' \oplus Y$, $G = G' \oplus Z$ with bases $(e_1, \dots, e_a)$ of $E'$, $(f_1, \dots, f_b)$ of $F'$, $(g_1, \dots, g_c)$ of $G'$, and dual coordinate projections $\alpha_i \in E^*$, $\beta_j \in F^*$, $\gamma_k \in G^*$ vanishing on $X, Y, Z$ respectively. Expanding $x = x_X + \sum_{i=1}^a \alpha_i(x) e_i$, $y = y_Y + \sum_{j=1}^b \beta_j(y) f_j$, $z = z_Z + \sum_{k=1}^c \gamma_k(z) g_k$ and using $T(x_X, y_Y, z_Z) = 0$ gives
+\[
+T(x, y, z) = \sum_{i=1}^a \alpha_i(x) T(e_i, y, z)
+  + \sum_{j=1}^b \beta_j(y) T(x_X, f_j, z)
+  + \sum_{k=1}^c \gamma_k(z) T(x_X, y_Y, g_k),
+\]
+a sum of $a + b + c$ slices. Over $\Ft$, computing complements and evaluating the resulting $a + b + c \le N$ slice matrices takes $O(N^3)$ bit operations.
+\end{proof}
+
+\subsection{Geometric Rank}
+
+For $T \colon E \times F \times G \to \Ft$, extend scalars to $k = \Ftbar$ by setting $E_k = E \otimes_{\Ft} k$, $F_k = F \otimes_{\Ft} k$, $G_k = G \otimes_{\Ft} k$, and extending $T$ trilinearly. All algebraic dimensions over $k$ are taken on reduced structures (equivalently, Krull dimensions of coordinate rings).
+
+\begin{definition}[Kopparty--Moshkovitz--Zuiddam~\cite{KMZ2023}]
+\label{def:gr}
+The \emph{geometric rank} of $T$ is the codimension of its bilinear incidence cone in $E_k \times F_k$:
+\[
+\GR(T) = \codim_{E_k \times F_k}\bigl\{(x, y) \in E_k \times F_k : T(x, y, z) = 0 \text{ for all } z \in G_k\bigr\}.
+\]
+\end{definition}
+
+Let $m = \min(n_2, n_3)$ and for $0 \le s \le m$ define the algebraic rank locus
+\[
+V_s = \{x \in E_k : \rk M_1(x) \le s\},
+\]
+cut out in $E_k$ by the ideal $I_{s+1}(M_1(x))$ of all $(s+1) \times (s+1)$ minors of $M_1(x)$ (with $V_m = E_k$).
+
+\begin{proposition}[Stratification and basic invariants of $\GR(T)$]
+\label{prop:gr-basic}
+For every binary $3$-tensor $T \colon E \times F \times G \to \Ft$:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item $\GR(T) = \min_{0 \le s \le m} \bigl(s + n_1 - \dim V_s\bigr)$ (with $\dim \emptyset = -\infty$).
+\item $\GR(T)$ is invariant under all six slot permutations, invertible coordinate changes in $\GL(E) \times \GL(F) \times \GL(G)$, and quotienting by flattening radicals; $\GR(T) = 0$ if and only if $T = 0$.
+\item $\GR(T)$ is nonincreasing under restricting any slot to a subspace (even over $k$), additive under independent direct sums, and satisfies $\GR(T) \le \SR_{k}(T) \le \SR_{\Ft}(T)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For (i), let $\mathcal{I} = \{(x, y) \in E_k \times F_k : T(x, y, -) = 0\}$ and partition $E_k$ into the locally closed strata $W_s = V_s \setminus V_{s-1}$ ($0 \le s \le m$, $V_{-1} = \emptyset$) where $\rk M_1(x) = s$. On each nonempty $W_s$, cover $W_s$ by the open charts where a fixed $s \times s$ minor of $M_1(x)$ is invertible; solving for the $s$ pivot coordinates of $y$ expresses $\mathcal{I} \cap (W_s \times F_k)$ locally as a product of that chart with $\mathbb{A}^{n_2 - s}_k$, so $\dim(\mathcal{I} \cap (W_s \times F_k)) = \dim W_s + n_2 - s$. Taking the maximum over $s$ yields
+\[
+\GR(T) = n_1 + n_2 - \max_{0 \le s \le m}(\dim W_s + n_2 - s) = \min_{0 \le s \le m}(s + n_1 - \dim W_s).
+\]
+Because $V_s = \bigcup_{r \le s} W_r$ and $r \le s$ gives $r + n_1 - \dim W_r \le s + n_1 - \dim W_r$, replacing $\dim W_s$ by $\dim V_s$ leaves the minimum unchanged.
+
+For (ii), Definition~\ref{def:gr} visibly swaps $E$ and $F$, while (i) is invariant under matrix transposition swapping $F$ and $G$; these generate $S_3$. Radical coordinates in $E$ multiply every $V_s$ by an affine factor of the same dimension, leaving $n_1 - \dim V_s$ unchanged. Since $E_k \times F_k$ is irreducible, $\codim \mathcal{I} = 0$ iff $\mathcal{I} = E_k \times F_k$ iff $T = 0$.
+
+For (iii), restricting $E_k$ to a subspace $U$ of codimension $c$ intersects $V_s$ with $U$; since $0 \in V_s$, every component has dimension drop at most $c$, so $\dim(V_s \cap U) \ge \dim V_s - c$, giving $\dim U - \dim(V_s \cap U) \le n_1 - \dim V_s$, hence $\GR(T|_{U \times F_k \times G_k}) \le \GR(T)$. Additivity holds because the incidence cone of $T_1 \oplus T_2$ is $\mathcal{I}(T_1) \times \mathcal{I}(T_2)$. Finally, if $(X, Y, Z)$ is a vanishing box over $k$ of codimensions $(a, b, c)$, then for every $x \in X$, $M_1(x)$ maps $Y$ into $Z^\perp$, so $\rk M_1(x) \le b + c$. Setting $s = \min(m, b+c)$ gives $X \subseteq V_s$, hence $\GR(T) \le s + n_1 - \dim X \le a + b + c$.
+\end{proof}
+
+\subsection{Vandermonde-Dual \texorpdfstring{$\varepsilon$}{epsilon}-Biased Multisets}
+
+For an $\Ft$-vector space $D$, a finite nonempty multiset (indexed family) $v \colon I \to D$ is \emph{$\varepsilon$-biased on $D$} if for every additive map $\ell \colon D \to \Ft$ and every shift $w \in D$,
+\[
+\E_{i \in I}\bigl[(-1)^{\ell(w + v_i)}\bigr] \le \E_{x \in D}\bigl[(-1)^{\ell(x)}\bigr] + \varepsilon.
+\]
+Note that for $\ell \neq 0$, replacing $w$ by $w + u$ with $\ell(u) = 1$ flips the sign of the left-hand side while keeping $\E_{x \in D}[(-1)^{\ell(x)}] = 0$, so this one-sided condition is equivalent to $|\E_{i \in I}[(-1)^{\ell(v_i)}]| \le \varepsilon$ for all nonzero $\ell \in D^*$.
+
+\begin{lemma}[Naor--Naor / AGHP curve sampler~\cite{NN1993,AGHP1992}]
+\label{lem:eps-bias}
+Let $d = \dim_{\Ft} D \ge 0$, let $\varepsilon = 2^{-t}$ with $t \ge 0$, and put $h = \lfloor \log_2 d \rfloor + 1 + t$ (with $\lfloor \log_2 0 \rfloor = 0$). Let $K = \F_{2^h}$ and fix a basis identifying $D \cong \Ft^d$. Define $v \colon K \times K^* \to \Ft^d$ by
+\[
+v(z, \lambda) = \bigl(\lambda(1),\, \lambda(z),\, \dots,\, \lambda(z^{d-1})\bigr),
+\]
+where $K^* = \Hom_{\Ft}(K, \Ft)$. Then $v$ is $\varepsilon$-biased on $D$, its image support has cardinality at most $2^{2h}$, and an explicit polynomial model $\Ft[X]/(P(X))$ of $K$ together with the support of $v$ can be constructed deterministically in $2^{O(h)}$ bit operations.
+\end{lemma}
+
+\begin{proof}
+Fix any nonzero linear functional $\alpha \in (\Ft^d)^*$, represented by a nonzero tuple $(c_0, \dots, c_{d-1}) \in \Ft^d$. For fixed $z \in K$, the map $\lambda \mapsto \alpha(v(z, \lambda)) = \lambda\bigl(\sum_{j=0}^{d-1} c_j z^j\bigr)$ is a nonzero additive character on $K^*$ whenever $p_\alpha(z) = \sum_{j=0}^{d-1} c_j z^j \neq 0$, so its average over $\lambda \in K^*$ is $0$; when $p_\alpha(z) = 0$, the average is $1$. Since $\deg p_\alpha \le d - 1$, there are at most $d - 1$ roots in $K$. Hence
+\[
+\Bigl|\E_{z \in K, \lambda \in K^*}\bigl[(-1)^{\alpha(v(z, \lambda))}\bigr]\Bigr| \le \frac{d - 1}{|K|} = \frac{d - 1}{2^h} \le \frac{2^{\lfloor \log_2 d \rfloor + 1}}{2^{\lfloor \log_2 d \rfloor + 1 + t}} = 2^{-t} = \varepsilon.
+\]
+The domain has size $|K| \cdot |K^*| = 2^{2h}$. Deterministically testing monic degree-$h$ polynomials over $\Ft$ using Rabin's irreducibility test~\cite{Rabin1980} (checking $X^{2^h} \equiv X \pmod P$ and $\gcd(X^{2^{h/q}} - X, P) = 1$ for every prime factor $q \mid h$) finds an irreducible polynomial $P$ in $O(2^h h^{O(1)}) = 2^{O(h)}$ bit operations. (For fixed $z$, eliminating dependent rows of the $h \times d$ matrix $(z^j)$ deduplicates repeated outputs if desired, preserving support.)
+\end{proof}
+
+% ==============================================================================
+\section{Deterministic FPT 2-Approximation for Binary Slice Rank}
+\label{sec:slice-fpt}
+
+This section proves Main Theorem~\ref{thm:main1} in four self-contained parts: (1) the rank-pair inequality, the $4\times$ mean rectangle bound, the $2^{-9b}$ randomized companion, and the contraction-profile lower bound; (2) the active-quotient dimension reduction to $K(b) = b + 2b^2(b+1)$; (3) the translated rank-density derandomization; and (4) the complete deterministic branching algorithm and its $2^{\frac{70}{3}b + O(\log^2(b+2))} + 2^{O(b)} N^{O(1)}$ bit-operation analysis.
+
+\subsection{Rank-Pair Subadditivity, Mean Rectangles, and the Randomized Companion}
+
+Fix current spaces $D \le E$, $P \le F$, $Q \le G$, and write $r(x) = \rk(M_1(x); P, Q)$ for $x \in D$.
+
+\begin{lemma}[Kernel restriction and unconditional lift]
+\label{lem:kernel-step}
+Let $T$ admit a vanishing box $(X, Y, Z)$ on $(D, P, Q)$ of relative cost $a + p + q \le b$, where $a = \price_D(X)$, $p = \price_P(Y)$, $q = \price_Q(Z)$, and $d = p + q$. For any $x \in X$, set $P' = \rad(M_1(x); P, Q)$ and $Q' = \rad(M_1(x)^{\mathsf T}; Q, P)$, and let $r = r(x)$. Then:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item $r \le d$, and the box $(X, Y \cap P', Z \cap Q')$ vanishes on $(D, P', Q')$ with relative cost at most $a + d - r \le b - r$.
+\item Conversely, for \emph{any} $x \in D$ (not necessarily in $X$) with $r = r(x) \le b$, if $(D, P', Q')$ admits a vanishing box of relative cost at most $2(b - r)$, then the same subspaces form a vanishing box on $(D, P, Q)$ of relative cost at most $2b$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (i), since $x \in X$, $M_1(x)$ vanishes on $Y \times Z$, and by definition of the radicals $M_1(x)$ vanishes on $P' \times Q$ and $P \times Q'$; hence $M_1(x)$ vanishes on $(Y + P') \times (Z + Q')$. Therefore $M_1(x)$ maps $Y + P'$ into the annihilator of $Z + Q'$ inside $Q^*$, so
+\[
+r = \rk(M_1(x); P, Q) \le \price_P(Y + P') + \price_Q(Z + Q').
+\]
+By modularity,
+\[
+\price_{P'}(Y \cap P') = \dim P' - \dim(Y \cap P') = \dim(Y + P') - \dim Y = \price_P(Y) - \price_P(Y + P'),
+\]
+and identically $\price_{Q'}(Z \cap Q') = \price_Q(Z) - \price_Q(Z + Q')$. Adding the two identities gives $\price_{P'}(Y \cap P') + \price_{Q'}(Z \cap Q') = p + q - (\price_P(Y + P') + \price_Q(Z + Q')) \le d - r$, which also forces $r \le d$.
+
+For (ii), $\price_P(P') = r$ and $\price_Q(Q') = r$, so lifting any vanishing box $(U, V, W)$ on $(D, P', Q')$ by inclusion into $(D, P, Q)$ adds $\price_P(P') + \price_Q(Q') = 2r$ to its relative cost, yielding at most $2r + 2(b - r) = 2b$.
+\end{proof}
+
+\begin{lemma}[Rank-pair inequality]
+\label{lem:rank-pair}
+Let $A, B \colon P \to Q^*$ be bilinear maps over $\Ft$. Put $P' = \rad(A; P, Q)$, $Q' = \rad(A^{\mathsf T}; Q, P)$, $r = \rk(A; P, Q)$, and $s = \rk(B; P', Q')$. Then
+\begin{equation}
+\label{eq:rank-pair}
+r + 2s \le \rk(B; P, Q) + \rk(B + A; P, Q).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Write $C = \rad(B; P, Q)$, $D' = \rad(B + A; P, Q)$, and $L = \rad(B; P', Q')$, so $\dim P - \dim C = \rk(B; P, Q)$, $\dim P - \dim D' = \rk(B + A; P, Q)$, $\dim P - \dim P' = r$, and $\dim P' - \dim L = s$. We claim:
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item $C \cap D' \subseteq L$: if $y \in C \cap D'$, then $B(y, Q) = 0$ and $(B+A)(y, Q) = 0$, hence $A(y, Q) = 0$, so $y \in P'$ and $B(y, Q') = 0$, giving $y \in L$.
+\item $P' \cap (C + D') \subseteq L$: let $y = c + d \in P'$ with $c \in C$, $d \in D'$. For every $z \in Q'$, we have $A(d, z) = 0$ (since $z \in Q' = \rad(A^{\mathsf T}; Q, P)$), so $B(d, z) = (B + A)(d, z) = 0$, and also $B(c, z) = 0$. Hence $B(y, z) = 0$ for all $z \in Q'$, so $y \in L$.
+\end{enumerate}
+Since $P' \cap (C + D') \subseteq L \subseteq P'$, modularity gives
+\[
+\dim(C + D') = \dim(P' + C + D') - \dim P' + \dim(P' \cap (C + D')) \le \dim P - \dim P' + \dim L.
+\]
+Adding $\dim(C \cap D') \le \dim L$ and using $\dim(C + D') + \dim(C \cap D') = \dim C + \dim D'$ yields
+\[
+\dim C + \dim D' \le \dim P - \dim P' + 2\dim L.
+\]
+Subtracting both sides from $2\dim P$ gives $\rk(B; P, Q) + \rk(B + A; P, Q) \ge (\dim P - \dim P') + 2(\dim P' - \dim L) = r + 2s$.
+\end{proof}
+
+\begin{lemma}[$4\times$ mean rectangle bound]
+\label{lem:mean-rect}
+Let $\Phi \colon U \to \Hom_{\Ft}(P, Q^*)$ be any linear map from a finite-dimensional $\Ft$-vector space $U$. Then there exist subspaces $Y \le P$ and $Z \le Q$ such that $\Phi(u)|_{Y \times Z} = 0$ for all $u \in U$ and
+\[
+\price_P(Y) + \price_Q(Z) \le 4\,\E_{u \in U}\bigl[\rk(\Phi(u); P, Q)\bigr].
+\]
+\end{lemma}
+
+\begin{proof}
+Induct on $\dim P + \dim Q$. If $\Phi(u)|_{P \times Q} = 0$ for all $u \in U$, take $Y = P, Z = Q$ for cost $0$. Otherwise choose $u_0 \in U$ with $A = \Phi(u_0)$ having $r = \rk(A; P, Q) > 0$, and pass to $P' = \rad(A; P, Q)$, $Q' = \rad(A^{\mathsf T}; Q, P)$ (strictly reducing $\dim P + \dim Q$). Since $u \mapsto u + u_0$ is a bijection on $U$, averaging Lemma~\ref{lem:rank-pair} over $u \in U$ yields
+\begin{align*}
+r + 2\,\E_{u \in U}\bigl[\rk(\Phi(u); P', Q')\bigr]
+  &\le \E_{u \in U}\bigl[\rk(\Phi(u); P, Q)\bigr] + \E_{u \in U}\bigl[\rk(\Phi(u + u_0); P, Q)\bigr] \\
+  &= 2\,\E_{u \in U}\bigl[\rk(\Phi(u); P, Q)\bigr],
+\end{align*}
+so $\E_{u \in U}[\rk(\Phi(u); P', Q')] \le \E_{u \in U}[\rk(\Phi(u); P, Q)] - r/2$. By the induction hypothesis, $(P', Q')$ admits a simultaneous vanishing rectangle $(Y, Z)$ of relative cost at most $4\,\E_{u \in U}[\rk(\Phi(u); P', Q')]$. Lifting to $(P, Q)$ adds $\price_P(P') + \price_Q(Q') = 2r$, giving total cost at most $2r + 4(\E[\rk] - r/2) = 4\,\E[\rk]$.
+\end{proof}
+
+\begin{theorem}[Randomized $2^{-9b}$ extraction companion]
+\label{thm:random-box}
+Consider the recursive randomized trial on $(D, P, Q)$ with budget $b \ge 0$: if $T|_{D \times P \times Q} = 0$, return $(D, P, Q)$; if $b = 0$, fail; otherwise pick an orientation in $\{1, 2, 3\}$ with probabilities $(1/2, 1/4, 1/4)$, sample a uniform vector $x$ in the chosen slot, compute its contraction rank $r$, fail if $r = 0$ or $r > b$, and recurse on the two contraction radicals with budget $b - r$.
+
+Every output is unconditionally a vanishing box of relative cost at most $2b$. Whenever the restriction satisfies $\SR_{\Ft}(T|_{D \times P \times Q}) \le b$, a single trial succeeds with probability at least $2^{-9b}$ and uses at most $O(b N^{O(1)})$ bit operations. Consequently, $s \cdot 2^{9b}$ independent trials fail with probability at most $(1 - 2^{-9b})^{s \cdot 2^{9b}} \le e^{-s}$.
+\end{theorem}
+
+\begin{proof}
+Soundness follows immediately by induction from Lemma~\ref{lem:kernel-step}(ii). For completeness, induct on $b$. If $T|_{D \times P \times Q} = 0$, success probability is $1 \ge 2^{-9b}$. Otherwise let $(X, Y, Z)$ be a minimum-cost vanishing box of total relative cost $k = a + p + q \le b$, and assume by symmetry that slot $1$ has minimum relative cost $a \le \min(p, q)$; put $d = p + q > 0$ (since $T \neq 0$, $k \ge 1$ and $2a \le d$).
+
+By optimality of $(X, Y, Z)$, the minimum simultaneous vanishing rectangle for $M_1(X)$ on $(P, Q)$ has cost exactly $d$. Lemma~\ref{lem:mean-rect} therefore gives $\E_{x \in X}[r(x)] \ge d/4$, while Lemma~\ref{lem:kernel-step}(i) gives $r(x) \le d$ for every $x \in X$. Let $\delta = \Pr_{x \in X}[8 r(x) \ge d]$. Then
+\[
+\frac{d}{4} \le \E_{x \in X}[r(x)] \le \delta \cdot d + (1 - \delta) \cdot \frac{d}{8},
+\]
+so $\frac{7}{8}\delta \ge \frac{1}{8}$, giving $\delta \ge \frac{1}{7}$. For every $x \in X$ with $8 r(x) \ge d$, we have $r(x) \ge 1$ (since $d \ge 1$), $r(x) \le d \le b$, and $a \le d/2 \le 4 r(x)$. Picking the minimum-cost slot happens with probability at least $1/4$, and sampling $x \in X$ with $8 r(x) \ge d$ happens with probability at least $\frac{1}{7} \cdot 2^{-a}$. By Lemma~\ref{lem:kernel-step}(i) and the induction hypothesis, each such $x$ succeeds conditionally with probability at least $2^{-9(b - r(x))}$. Hence the overall success probability is at least
+\[
+\frac{1}{4} \cdot \frac{1}{7} \cdot 2^{-a} \cdot 2^{-9(b - r(x))} \ge \frac{2^{9 r(x) - a}}{28} \cdot 2^{-9b} \ge \frac{2^{5 r(x)}}{28} \cdot 2^{-9b} \ge \frac{32}{28}\,2^{-9b} \ge 2^{-9b},
+\]
+since $r(x) \ge 1$ and $a \le 4 r(x)$. Each trial performs at most $b$ Gaussian eliminations of size at most $N$, costing $O(b N^3)$ bit operations, and $1 - p \le e^{-p}$ gives the repetition bound.
+\end{proof}
+
+The exact same contractions also furnish an unconditional adaptive lower bound on $\SR_{\Ft}(T)$ used in our benchmarks.
+
+\begin{proposition}[Adaptive contraction-profile lower bound]
+\label{prop:profile-lb}
+For each slot $i \in \{1, 2, 3\}$, choose any linear probe map $\pi_i \colon \Ft^{m_i} \to V_i$ ($V_1 = E, V_2 = F, V_3 = G$) and sort the $2^{m_i}$ contraction ranks $\rk M_i(\pi_i(u))$ ($u \in \Ft^{m_i}$, including $u = 0$, with multiplicity) in nondecreasing order $0 = R_i(1) \le R_i(2) \le \cdots \le R_i(2^{m_i})$. Then
+\[
+\SR_{\Ft}(T) \ge \min_{i \in \{1, 2, 3\}} \min_{0 \le a \le m_i} \max\bigl\{3a,\; a + R_i(2^{m_i - a})\bigr\}.
+\]
+\end{proposition}
+
+\begin{proof}
+Let $(X_1, X_2, X_3)$ be a minimum-cost vanishing box of total codimension $k = \SR_{\Ft}(T)$, and choose a slot $i$ minimizing $c = \codim X_i$, so $3c \le k$. If $c \ge m_i$, take $a = m_i$; then $3a \le 3c \le k$ and $a + R_i(1) = m_i \le k$. If $c < m_i$, take $a = c$; then $\dim \pi_i^{-1}(X_i) \ge m_i - a$, so at least $2^{m_i - a}$ probe points land in $X_i$. By Lemma~\ref{lem:kernel-step}(i), every vector in $X_i$ has contraction rank at most $k - a$. Hence $R_i(2^{m_i - a}) \le k - a$, giving $\max\{3a, a + R_i(2^{m_i - a})\} \le k$.
+\end{proof}
+
+\subsection{Active-Quotient Compression to Dimension \texorpdfstring{$K(b) = b + 2b^2(b+1)$}{K(b)}}
+
+We now show how to compress an arbitrary binary $3$-tensor $T \colon E \times F \times G \to \Ft$ of ambient dimension $N$ into an active quotient of dimension at most $K(b) = b + 2b^2(b+1)$ per slot in $2^{O(b)} N^{O(1)}$ deterministic bit operations, before any branching search begins.
+
+\begin{lemma}[Greedy low-rank basis exchange]
+\label{lem:basis-exchange}
+Given $T \colon E \times F \times G \to \Ft$ and $b \ge 0$, a deterministic procedure running in $O(2^b N^4)$ bit operations either certifies $\SR_{\Ft}(T) > b$ or outputs a direct-sum decomposition $E = L_1 \oplus H_1$ such that:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item $L_1$ is spanned by a list of vectors each having contraction rank $\rk M_1(v) \le b$; and
+\item $\dim_{\Ft} H_1 \le b$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Initialize two lists $\mathcal{L} = \emptyset$ and $\mathcal{H} = \emptyset$, and iterate over the standard basis vectors $e_1, \dots, e_{n_1}$ of $E$. Append $e_i$ to $\mathcal{H}$. Whenever $|\mathcal{H}| = b + 1$, enumerate all $2^{b+1} - 1$ nonzero linear combinations $w$ of vectors in $\mathcal{H}$ and compute $\rk M_1(w)$. If no combination satisfies $\rk M_1(w) \le b$, then no subspace $X \le E$ of codimension at most $b$ can satisfy $\rk M_1(x) \le b$ for all $x \in X$ (since $\Span(\mathcal{H})$ has dimension $b + 1$ and must meet $X$ nontrivially), contradicting Lemma~\ref{lem:kernel-step}(i); thus certify $\SR_{\Ft}(T) > b$ and halt. Otherwise pick the first such $w$, append $w$ to $\mathcal{L}$, and delete one vector of $\mathcal{H}$ participating in $w$. This is an invertible basis exchange, so $\mathcal{L} \cup \mathcal{H}$ remains a basis of $\Span(e_1, \dots, e_i)$ with $|\mathcal{H}| \le b$ and every element of $\mathcal{L}$ having contraction rank at most $b$. At termination, set $L_1 = \Span(\mathcal{L})$ and $H_1 = \Span(\mathcal{H})$. Testing $2^{b+1}$ combinations per coordinate takes $O(n_1 \cdot 2^b \cdot N^3) = O(2^b N^4)$ bit operations.
+\end{proof}
+
+\begin{lemma}[Universal witness retention and active-quotient bound]
+\label{lem:quotient}
+Suppose $E = L_1 \oplus H_1$, $F = L_2 \oplus H_2$, $G = L_3 \oplus H_3$ are decompositions from Lemma~\ref{lem:basis-exchange} in the three slots (so each $L_i$ is spanned by vectors of contraction rank $\le b$ and $\dim H_i \le b$). Set $R = b(b+1)$ and define the retained subspaces
+\begin{align*}
+D &= L_1 + \Span\{v \in H_1 : \rk M_1(v) \le R\}, \\
+P &= L_2 + \Span\{v \in H_2 : \rk M_2(v) \le R\}, \\
+Q &= L_3 + \Span\{v \in H_3 : \rk M_3(v) \le R\}.
+\end{align*}
+Let $R_1 = \{u \in D : T(u, P, Q) = 0\}$, $R_2 = \{y \in P : T(D, y, Q) = 0\}$, $R_3 = \{z \in Q : T(D, P, z) = 0\}$ be the flattening radicals of $T|_{D \times P \times Q}$, and choose any complements $D = R_1 \oplus A$, $P = R_2 \oplus B$, $Q = R_3 \oplus C$. Write $\mathrm{paid} = \codim D + \codim P + \codim Q$. Then:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item If $\SR_{\Ft}(T) \le b$, then for every vanishing box $(X, Y, Z)$ of cost at most $b$ we have $X \le D$, $Y \le P$, $Z \le Q$, hence $\mathrm{paid} \le b$, and the restricted tensor $T|_{A \times B \times C}$ satisfies $\SR_{\Ft}(T|_{A \times B \times C}) \le b - \mathrm{paid}$.
+\item If $\SR_{\Ft}(T) \le b$, then each active space has dimension bounded solely by a cubic polynomial in $b$:
+\begin{equation}
+\label{eq:Kb}
+\dim A,\, \dim B,\, \dim C \;\le\; K(b) := b + 2b^2(b + 1).
+\end{equation}
+\item Unconditionally, if $\mathrm{paid} \le b$ and $(U, V, W)$ is any vanishing box for $T|_{A \times B \times C}$ of relative cost at most $2(b - \mathrm{paid})$, then $(U \oplus R_1,\, V \oplus R_2,\, W \oplus R_3)$ is a vanishing box for $T$ on $(E, F, G)$ of total codimension at most $\mathrm{paid} + 2(b - \mathrm{paid}) \le 2b$.
+\end{enumerate}
+Constructing $D, P, Q$ and $A, B, C$ takes $O(2^b N^4)$ deterministic bit operations.
+\end{lemma}
+
+\begin{proof}
+We first prove $X \le D$ for any vanishing box $(X, Y, Z)$ of total codimension at most $b$. Since $\codim X \le b$ and $L_1$ is spanned by vectors of contraction rank at most $b$, we can select a subset of at most $b$ such generators of $L_1$ that span $(X + L_1)/X$. Thus every element $u \in X + L_1$ writes as $u = x + \sum_{j=1}^s \ell_j$ with $x \in X$, $s \le b$, and $\rk M_1(\ell_j) \le b$. By subadditivity of matrix rank and Lemma~\ref{lem:kernel-step}(i) ($\rk M_1(x) \le b$),
+\[
+\rk M_1(u) \le \rk M_1(x) + \sum_{j=1}^s \rk M_1(\ell_j) \le b + b^2 = R.
+\]
+For any $x \in X$, decompose $x = \ell + h$ with $\ell \in L_1$ and $h \in H_1$. Then $h = x + \ell \in X + L_1$, so $\rk M_1(h) \le R$, which puts $h \in D$ and hence $x = \ell + h \in D$. Symmetry gives $Y \le P$ and $Z \le Q$. Thus $\mathrm{paid} \le \codim X + \codim Y + \codim Z \le b$, and $(X \cap A,\, Y \cap B,\, Z \cap C)$ vanishes on $(A, B, C)$ with relative cost $\price_A(X \cap A) + \price_B(Y \cap B) + \price_C(Z \cap C) \le \price_D(X) + \price_P(Y) + \price_Q(Z) \le b - \mathrm{paid}$, proving (i).
+
+For (ii), observe that every generator of $P$ (either from the generating set of $L_2$ or from $\{v \in H_2 : \rk M_2(v) \le R\}$) has contraction rank at most $R$, and likewise for $Q$. Since $\price_P(Y) \le \codim Y \le b$, there exist at most $b$ such generators $y_1, \dots, y_s \in P$ ($s \le b$) with $P = Y + \Span(y_1, \dots, y_s)$. Similarly, there exist $z_1, \dots, z_t \in Q$ ($t \le b$) with $Q = Z + \Span(z_1, \dots, z_t)$. Consider the subspace
+\[
+X' = X \;\cap\; \bigcap_{i=1}^s \rad(M_2(y_i); D, Q) \;\cap\; \bigcap_{j=1}^t \rad(M_3(z_j); D, P).
+\]
+For every $u \in X'$, $T(u, Y, Z) = 0$ (since $u \in X$), $T(u, y_i, Q) = 0$ for all $i$, and $T(u, P, z_j) = 0$ for all $j$; bilinearity forces $T(u, P, Q) = 0$, so $X' \le R_1$. On the other hand, each radical $\rad(M_2(y_i); D, Q)$ has relative codimension in $D$ at most $\rk M_2(y_i) \le R$, and each $\rad(M_3(z_j); D, P)$ has relative codimension at most $\rk M_3(z_j) \le R$. Hence
+\[
+\dim A = \price_D(R_1) \le \price_D(X') \le \price_D(X) + s R + t R \le b + 2b R = b + 2b^2(b+1) = K(b).
+\]
+By slot symmetry, $\dim B \le K(b)$ and $\dim C \le K(b)$.
+
+For (iii), since $R_1, R_2, R_3$ are flattening radicals of $T|_{D \times P \times Q}$ and $T(U, V, W) = 0$, multilinearity yields $T(U \oplus R_1,\, V \oplus R_2,\, W \oplus R_3) = 0$. Moreover, $\price_D(U \oplus R_1) = \price_A(U)$, so $\codim(U \oplus R_1) = \codim D + \price_A(U)$, and summing over the three slots gives total codimension $\mathrm{paid} + \price_A(U) + \price_B(V) + \price_C(W) \le \mathrm{paid} + 2(b - \mathrm{paid}) \le 2b$.
+
+Finally, testing all $2^{\dim H_i} \le 2^b$ elements of $H_i$ to form $D, P, Q$ takes $O(2^b N^3)$ bit operations, and computing the three flattening radicals and complements takes $O(N^4)$ bit operations.
+\end{proof}
+
+\subsection{Translated Rank-Density Derandomization}
+
+We now work inside current active subspaces $(D, P, Q)$ with remaining budget $B > 0$, defining the rank ridge and slot-budget parameters
+\[
+m(B) = \left\lfloor \frac{B - 1}{32} \right\rfloor, \qquad a(B) = \left\lfloor \frac{B}{3} \right\rfloor, \qquad \varepsilon(B) = 2^{-a(B) - m(B) - 6}.
+\]
+
+\begin{lemma}[Existence of a high-rank witness shift]
+\label{lem:high-rank-shift}
+Suppose $B > 0$ and $\SR_{\Ft}(T|_{D \times P \times Q}) \ge B$. For every subspace $X \le D$ with $\price_D(X) \le a(B)$, there exists $w \in X$ such that $r(w) > 2 m(B)$.
+\end{lemma}
+
+\begin{proof}
+Suppose to the contrary that $r(w) \le 2 m(B)$ for every $w \in X$. Applying Lemma~\ref{lem:mean-rect} to $\Phi = M_1|_X$ yields a simultaneous vanishing rectangle $(Y, Z)$ on $(P, Q)$ of relative cost at most $4\,\E_{w \in X}[r(w)] \le 8 m(B)$. Then $(X, Y, Z)$ is a vanishing box on $(D, P, Q)$ of relative cost at most
+\[
+a(B) + 8 m(B) \le \frac{B}{3} + 8 \cdot \frac{B - 1}{32} = \frac{7B - 3}{12} < B,
+\]
+contradicting $\SR_{\Ft}(T|_{D \times P \times Q}) \ge B$.
+\end{proof}
+
+\begin{theorem}[Translated rank hit for $\varepsilon$-biased sets]
+\label{thm:translated-hit}
+Let $B > 0$, let $X \le D$ have $\price_D(X) \le a(B)$, and suppose there exists $w \in X$ with $r(w) > 2 m(B)$. If $v \colon I \to D$ is $\varepsilon(B)$-biased on $D$, then there exists $i \in I$ such that
+\[
+v_i \in X \qquad\text{and}\qquad r(v_i) > m(B).
+\]
+\end{theorem}
+
+\begin{proof}
+Set $a = a(B)$, $m = m(B)$, and $\varepsilon = \varepsilon(B) = 2^{-a - m - 6}$. Define $f \colon D \to \Q$ by
+\[
+f(u) = \1_X(u)\, 2^{-r(u)}.
+\]
+Observe that for every $u \in D$, $2^{-r(u)} = \Pr_{y \in P}[y \in \rad(M_1(u); P, Q)] = \E_{y \in P}[\1_{T(u, y, Q) = 0}]$. For each fixed $y \in P$, the set $Z_y = \{u \in X : T(u, y, Q) = 0\}$ is a linear subspace of $D$, and $f(u) = \E_{y \in P}[\1_{Z_y}(u)]$.
+
+For any subspace $Z \le D$, its indicator admits the exact character expansion
+\[
+\1_Z(u) = \E_{\ell \in (D/Z)^*}\bigl[(-1)^{\ell(u + Z)}\bigr].
+\]
+By linearity of expectation and the $\varepsilon$-bias property of $v$ on $D$, for any shift $w' \in D$ (taking $w' = 0$ and $w' = w$),
+\[
+\Bigl|\E_{i \in I}[\1_Z(w' + v_i)] - \E_{u \in D}[\1_Z(u)]\Bigr| \le \varepsilon.
+\]
+In particular, with $Z = X$ and $w' = 0$, we obtain
+\begin{equation}
+\label{eq:hit-mass}
+\E_{i \in I}[\1_X(v_i)] \ge \E_{u \in D}[\1_X(u)] - \varepsilon = 2^{-\price_D(X)} - \varepsilon \ge 2^{-a} - \varepsilon.
+\end{equation}
+Averaging the subspace approximation over $y \in P$ yields $|\E_{i \in I}[f(v_i)] - \E_{u \in D}[f(u)]| \le \varepsilon$ and $|\E_{i \in I}[f(w + v_i)] - \E_{u \in D}[f(u)]| \le \varepsilon$ (since $u \mapsto u + w$ preserves the uniform distribution on $D$), whence
+\begin{equation}
+\label{eq:shift-diff}
+\E_{i \in I}\bigl[f(v_i) - f(w + v_i)\bigr] \le 2\varepsilon.
+\end{equation}
+Now assume for contradiction that every sample $v_i \in X$ has $r(v_i) \le m$. Since $w \in X$, we have $v_i \in X \iff w + v_i \in X$. For $v_i \notin X$, $f(v_i) - f(w + v_i) = 0$. For $v_i \in X$, rank subadditivity gives
+\[
+r(w + v_i) \ge r(w) - r(v_i) \ge (2m + 1) - m = m + 1,
+\]
+whereas $r(v_i) \le m$, so $f(v_i) - f(w + v_i) \ge 2^{-m} - 2^{-m - 1} = 2^{-m - 1}$. Averaging over $i \in I$ and substituting~\eqref{eq:hit-mass} gives
+\[
+\E_{i \in I}\bigl[f(v_i) - f(w + v_i)\bigr] \ge \E_{i \in I}[\1_X(v_i)] \cdot 2^{-m - 1} \ge (2^{-a} - \varepsilon) 2^{-m - 1}.
+\]
+Because $\varepsilon = 2^{-a - m - 6} \le \frac{1}{2} 2^{-a}$, the right-hand side is at least $\frac{1}{2} 2^{-a - m - 1} = 2^{-a - m - 2} = 16\varepsilon > 2\varepsilon$, contradicting~\eqref{eq:shift-diff}.
+\end{proof}
+
+Notice that the sampler $v$ depends only on $\dim D$ and $B$, using no knowledge of $X$ or $w$; moreover, because $r(0) = 0 \le m(B)$ whenever $m(B) \ge 0$, the theorem holds equally when restricting to the deduplicated nonzero support of $v$.
+
+\subsection{Complete Deterministic Algorithm and \texorpdfstring{$2^{O(b)} N^{O(1)}$}{Single-Exponential} Bit Complexity}
+
+We now assemble the full deterministic algorithm \texttt{binary\_box}$(T, b)$ and prove Theorem~\ref{thm:main1}.
+
+\paragraph{Algorithm \texttt{binary\_box}$(T, b)$.}
+\begin{enumerate}[leftmargin=2em]
+\item \emph{Active quotient (performed once at the root).} Run Lemma~\ref{lem:basis-exchange} in all three slots; if any slot fails, return \texttt{None}. Form $D, P, Q$, compute $\mathrm{paid} = \codim D + \codim P + \codim Q$, and compute flattening radicals $R_1, R_2, R_3$ and active complements $A, B, C$ as in Lemma~\ref{lem:quotient}. If $\mathrm{paid} > b$ or $\max(\dim A, \dim B, \dim C) > K(b)$, return \texttt{None}. Set $B_0 = b - \mathrm{paid}$.
+\item \emph{Recursive DFS \texttt{search}$(T_0, B, U, V, W)$ on active subspaces $U \le A$, $V \le B$, $W \le C$.}
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item \emph{Early radical stop:} If any of the three flattening radicals of $T_0|_{U \times V \times W}$ has relative codimension at most $2B$ (in particular, if $T_0|_{U \times V \times W} = 0$), return that radical together with the full other two spaces.
+\item If $B = 0$, return \texttt{None}.
+\item \emph{Small-budget base case ($1 \le B \le 32$):} Here $m(B) = 0$. For each of the three orientations (write the active slot as $U$), pick any $a(B) + 1$ vectors of $U$ linearly independent modulo the flattening radical of $U$ (if fewer than $a(B) + 1$ exist, the radical already has relative codimension $\le a(B) \le 2B$ and step~(a) would have succeeded). Enumerate all $2^{a(B) + 1} - 1$ nonzero combinations $x$ in their span; for each $x$ with $0 < r(x) \le B$, recurse on the two contraction radicals with budget $B - r(x)$. If any recursive call returns a box, lift by inclusion and return it; otherwise return \texttt{None}. (No budget-decrement child is needed when $B \le 32$.)
+\item \emph{Large-budget regime ($B > 32$):} First, try one recursive child with unchanged spaces $(U, V, W)$ and decremented budget $B - 1$; if it returns a box, return it. Otherwise, for each of the three orientations (active slot $U$ of dimension $d = \dim U \le K(b)$), construct the Vandermonde-dual $\varepsilon(B)$-biased support $S_U$ from Lemma~\ref{lem:eps-bias} with $h = \lfloor \log_2 d \rfloor + 1 + a(B) + m(B) + 6$ (or enumerate all of $U$ if $d \le 2h$). For every $x \in S_U$ satisfying $m(B) < r(x) \le B$, recurse on the two contraction radicals with budget $B - r(x)$. If any child succeeds, lift by inclusion and return it; otherwise return \texttt{None}.
+\end{enumerate}
+\item \emph{Lift and verify.} If \texttt{search} returns $(U', V', W')$, lift to $(U' \oplus R_1,\, V' \oplus R_2,\, W' \oplus R_3)$ in $(E, F, G)$, verify $T|_{X \times Y \times Z} = 0$ on basis vectors and $\codim X + \codim Y + \codim Z \le 2b$, and return $(X, Y, Z)$.
+\end{enumerate}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main1}]
+\emph{Soundness.} Every early stop in step~(a) returns a vanishing box of relative cost at most $2B$. Every budget-decrement step~(d) preserves relative cost at most $2(B - 1) \le 2B$. Every genuine contraction step~(c) or~(d) lifts a box of relative cost at most $2(B - r(x))$ to relative cost at most $2B$ by Lemma~\ref{lem:kernel-step}(ii). By induction and Lemma~\ref{lem:quotient}(iii), any returned triple $(X, Y, Z)$ vanishes identically for $T$ and has total codimension at most $2b$.
+
+\emph{Completeness.} Assume $\SR_{\Ft}(T) \le b$. By Lemma~\ref{lem:quotient}(i)--(ii), step~1 succeeds with $B_0 = b - \mathrm{paid} \ge 0$, $\max(\dim A, \dim B, \dim C) \le K(b)$, and $\SR_{\Ft}(T|_{A \times B \times C}) \le B_0$. We prove by induction on $B \ge 0$ that whenever $\SR_{\Ft}(T|_{U \times V \times W}) \le B$, \texttt{search}$(T_0, B, U, V, W)$ returns a valid box.
+
+If step~(a) fires, we are done; this covers $B = 0$. Suppose $B > 0$ and step~(a) does not fire.
+\begin{itemize}[leftmargin=1.5em]
+\item If $B > 32$ and $\SR_{\Ft}(T|_{U \times V \times W}) \le B - 1$, then the budget-decrement child in step~(d) succeeds by the induction hypothesis.
+\item If $B > 32$ and $\SR_{\Ft}(T|_{U \times V \times W}) = B$, let $(X, Y, Z)$ be a minimum-cost vanishing box on $(U, V, W)$ and choose an orientation of minimum relative cost $\le a(B) = \lfloor B/3 \rfloor$. By Lemma~\ref{lem:high-rank-shift} and Theorem~\ref{thm:translated-hit}, the $\varepsilon(B)$-biased support $S_U$ contains a vector $x \in X$ with $r(x) > m(B)$. By Lemma~\ref{lem:kernel-step}(i), $r(x) \le B$ and the residual slice rank on the contraction radicals is at most $B - r(x) < B$, so that recursive branch succeeds by induction.
+\item If $1 \le B \le 32$, let $(X, Y, Z)$ be any vanishing box of relative cost at most $B$ and choose an orientation of relative cost at most $a(B)$ (note this holds even if $\SR_{\Ft} < B$). Since step~(a) did not fire, the span $W_0$ of the chosen $a(B) + 1$ vectors independent modulo the radical meets $X$ in a nonzero vector $x \in W_0 \cap X$, which satisfies $0 < r(x) \le B$ and reduces residual slice rank to at most $B - r(x) < B$. That recursive branch succeeds by induction.
+\end{itemize}
+
+\emph{Bit complexity.} Step~1 performs $O(2^b N^4)$ deterministic bit operations (Lemmas~\ref{lem:basis-exchange} and~\ref{lem:quotient}), and step~3 performs $O(N^3)$ bit operations. It remains to bound the total bit operations inside \texttt{search}, where every vector space has dimension at most $K(b) = b + 2b^2(b+1)$.
+
+Because the auxiliary fields $\F_{2^h}$ depend only on $h \le \lfloor \log_2 K(b) \rfloor + 1 + \lfloor b/3 \rfloor + \lfloor (b-1)/32 \rfloor + 6$, we precompute and cache one irreducible polynomial per $h$ at total cost $2^{O(b)}$ bit operations (Lemma~\ref{lem:eps-bias}). Now consider any candidate direction evaluation $(v, x)$ occurring anywhere in the DFS tree (including dead-end evaluations that fail the rank filter $m(B) < r(x) \le B$). Along the root-to-node path to $v$:
+\begin{itemize}[leftmargin=1.5em]
+\item Every genuine branch taken at budget $B_i > 32$ reduces the budget by at least $m(B_i) + 1 = \lfloor(B_i - 1)/32\rfloor + 1 = \lceil B_i/32 \rceil \ge B_i/32$, so the next genuine branch (after any number of decrement steps, which only decrease the budget further) has incoming budget $B_{i+1} \le \frac{31}{32} B_i$.
+\item Consequently, the number $t$ of large-budget genuine branches ($B_i > 32$) on any path satisfies $t \le \lfloor \log_{32/31}(b + 1) \rfloor + 1 = O(\log(b+2))$, and the sum of their incoming budgets satisfies
+\[
+\sum_{i=1}^t B_i \le b \sum_{i=0}^\infty \left(\frac{31}{32}\right)^i = 32b.
+\]
+\item At a node with budget $B_i > 32$, the number of candidate directions scanned across all three orientations is at most
+\[
+3 \cdot 2^{2 h(B_i)} \le 3 \cdot 2^{2(\log_2 K(b) + 7)} \cdot 2^{2(a(B_i) + m(B_i))} \le O(b^6) \cdot 2^{\frac{35}{48} B_i},
+\]
+using $2(1/3 + 1/32) = 35/48$.
+\item Between consecutive large-budget genuine branches (and after the last one before $v$), there are between $0$ and $b$ budget-decrement steps, each of branching factor $1$.
+\item Once $B \le 32$, there are no budget-decrement steps, every genuine branch drops $B$ by at least $1$, and each node inspects at most $3 \cdot (2^{11} - 1)$ directions; hence any subtree rooted at $B \le 32$ has size bounded by an absolute constant $C_{32}$ independent of $b$ and $N$.
+\end{itemize}
+Therefore, every direction evaluation in the entire DFS tree is uniquely determined by: (1) the count $t = O(\log(b+2))$ of large-budget genuine steps; (2) the $t + 1$ decrement counts in $\{0, \dots, b\}$ (at most $(b+1)^{t+1} = 2^{O(\log^2(b+2))}$ possibilities); (3) the $t$ chosen genuine branches plus the final scanned direction at $v$ (at most $\prod_{i=1}^{t+1} \bigl(O(b^6)\, 2^{\frac{35}{48} B_i}\bigr) \le 2^{\frac{35}{48} \cdot 32 b + O(\log^2(b+2))} = 2^{\frac{70}{3} b + O(\log^2(b+2))}$ possibilities, since $B_{t+1} \le \frac{31}{32} B_t$ is part of the same geometric series); and (4) the constant-size $B \le 32$ suffix choice. Each direction evaluation computes contraction rank and radicals on spaces of dimension at most $K(b)$ in $O(K(b)^3) = O(b^9)$ bit operations. Multiplying out yields at most $2^{\frac{70}{3} b + O(\log^2(b+2))}$ bit operations for the entire recursive search, and hence $2^{\frac{70}{3} b + O(\log^2(b+2))} + 2^{O(b)} N^{O(1)}$ bit operations overall.
+\end{proof}
+
+% ==============================================================================
+\section{Deterministic FPT Exact Geometric Rank via Nested Full Cubes}
+\label{sec:cubes}
+
+This section proves Main Theorem~\ref{thm:main2}. Throughout, $k = \Ftbar$ and $T \colon E \times F \times G \to \Ft$ is an explicit binary $3$-tensor with dimensions $n_1, n_2, n_3$ and $N = n_1 + n_2 + n_3 + 2$. Crucially, all polynomial rings below are ordinary homogeneous polynomial rings over $k$ (or over a finite field $\F_{2^D} \subset k$): \emph{no} Boolean field equations $x^2 - x = 0$ are imposed.
+
+\subsection{Backtracking-Free Nested Cube Extension}
+
+A $j$-tuple of linearly independent vectors $(u_1, \dots, u_j)$ in $E_k$, $(v_1, \dots, v_j)$ in $F_k$, and $(w_1, \dots, w_j)$ in $G_k$ restricts $T$ to a $j \times j \times j$ tensor $T^{(j)}$ over $k$. We call this restriction a \emph{full $j$-cube} if $\GR(T^{(j)}) = j$. By Proposition~\ref{prop:gr-basic}(iii), if $T$ admits a full $j$-cube then $\GR(T) \ge j$. We now prove the converse constructively without backtracking.
+
+\begin{lemma}[B\'ezout component bound for regular bilinear sequences]
+\label{lem:bezout}
+Let $f_1, \dots, f_{j-1}$ be bilinear forms in $k[y_1, \dots, y_{m}, z_1, \dots, z_{n}]$ generating an ideal $I$ of codimension $j - 1$. Then $f_1, \dots, f_{j-1}$ is a regular sequence, $k[y, z]/I$ is Cohen--Macaulay with no embedded primes, and the zero locus $Z(I) \subseteq \mathbb{A}^{m+n}_k$ is pure of codimension $j - 1$ with at most $2^{j-1}$ irreducible components.
+\end{lemma}
+
+\begin{proof}
+By Krull's principal ideal theorem, the height of $(f_1, \dots, f_i)$ can increase by at most $1$ at each generator, so $\operatorname{ht}(f_1, \dots, f_{j-1}) = j - 1$ forces $\operatorname{ht}(f_1, \dots, f_i) = i$ for every $0 \le i \le j - 1$. In the polynomial (hence Cohen--Macaulay) ring $k[y, z]$, a homogeneous sequence of length $j - 1$ generating an ideal of height $j - 1$ is automatically a regular sequence, and every quotient $k[y, z]/(f_1, \dots, f_i)$ is Cohen--Macaulay, hence unmixed (every associated prime is minimal of height $i$).
+
+To bound the number of irreducible components, track the sum of degrees $\delta_i = \sum_{C} \deg(C)$ over all reduced irreducible components $C$ of the projective zero locus $\mathbb{P} Z(f_1, \dots, f_i) \subseteq \mathbb{P}^{m+n-1}_k$ (identifying affine cones with projective subvarieties). At $i = 0$, $\delta_0 = \deg(\mathbb{P}^{m+n-1}_k) = 1$. At step $i$, since $f_i$ is a non-zero-divisor modulo $(f_1, \dots, f_{i-1})$, $f_i$ does not vanish identically on any component $C$ of $\mathbb{P} Z(f_1, \dots, f_{i-1})$. By the refined B\'ezout / hypersurface degree bound~\cite[Theorem~12.3]{Fulton1998}, intersecting $C$ with the quadric hypersurface $Z(f_i)$ yields components whose degrees sum to at most $2 \deg(C)$ (counting reduced components discards multiplicities and only lowers the sum). Hence $\delta_i \le 2 \delta_{i-1}$, giving $\delta_{j-1} \le 2^{j-1}$. Since every irreducible component has degree at least $1$, there are at most $2^{j-1}$ components.
+\end{proof}
+
+\begin{lemma}[Vandermonde subspace avoidance]
+\label{lem:vandermonde}
+Let $K$ be a field, $b \ge 1$, $m \ge 0$, and let $U_1, \dots, U_m \subsetneq K^b$ be proper subspaces. For any finite subset $\Sigma \subseteq K$ of cardinality $|\Sigma| > m(b - 1)$, there exists $z \in \Sigma$ such that the Vandermonde vector $\gamma_b(z) = (1, z, \dots, z^{b-1}) \in K^b$ avoids every $U_i$.
+\end{lemma}
+
+\begin{proof}
+For each $i$, if $\gamma_b(z) \in U_i$ for $b$ distinct scalars $z_1, \dots, z_b \in \Sigma$, then the Vandermonde determinant $\det(z_r^{s-1}) = \prod_{r < s}(z_s - z_r) \neq 0$ implies $\gamma_b(z_1), \dots, \gamma_b(z_b)$ span $K^b$, contradicting $U_i \neq K^b$. Hence each $U_i$ contains at most $b - 1$ points of $\gamma_b(\Sigma)$, so $\bigcup_{i=1}^m U_i$ absorbs at most $m(b - 1) < |\Sigma|$ elements of $\Sigma$.
+\end{proof}
+
+\begin{proposition}[Backtracking-free 3-slot greedy cube extension]
+\label{prop:cube-extend}
+Let $K \subseteq k$ be a finite field satisfying $|K| > \max_{r \in \{1, 2, 3\}} (n_r - j) 2^{j-1}$ for a given $j \ge 1$ with $j \le \min(n_1, n_2, n_3)$. Suppose we already have linearly independent prefixes $(u_1, \dots, u_{j-1}) \in E_K^{j-1}$, $(v_1, \dots, v_{j-1}) \in F_K^{j-1}$, $(w_1, \dots, w_{j-1}) \in G_K^{j-1}$ defining a full $(j-1)$-cube of geometric rank $j - 1$. For each slot $r \in \{1, 2, 3\}$, choose a complementary subspace of dimension $b_r = n_r - j + 1$ in $K^{n_r}$ (via coordinate pivots) and let $L_r$ be the list consisting of the $b_r$ complement basis vectors together with $\gamma_{b_r}(z)$ for $(b_r - 1) 2^{j-1} + 1$ distinct scalars $z \in K$ (in those complement coordinates).
+
+If $\GR(T) \ge j$, then there exists $(u_j, v_j, w_j) \in L_1 \times L_2 \times L_3$ such that the extended prefixes form a full $j$-cube of geometric rank $j$. Conversely, if no triple in $L_1 \times L_2 \times L_3$ forms a full $j$-cube, then $\GR(T) < j$.
+\end{proposition}
+
+\begin{proof}
+Write $E_{j-1} = \Span_k(u_1, \dots, u_{j-1})$ and similarly $F_{j-1}, G_{j-1}$. Notice that the converse direction is immediate: if $\GR(T) \ge j$, we prove below that some $(u_j, v_j, w_j) \in L_1 \times L_2 \times L_3$ yields a full $j$-cube.
+
+Assume $\GR(T) \ge j$. We extend the three slots in order:
+\begin{enumerate}[leftmargin=2em]
+\item \emph{Slot $1$:} Consider $T_1 = T|_{E_{j-1} \times F_k \times G_k}$. By monotonicity of $\GR$ (Proposition~\ref{prop:gr-basic}(iii)), $j - 1 = \GR(T^{(j-1)}) \le \GR(T_1) \le \dim E_{j-1} = j - 1$, so $\GR(T_1) = j - 1$. Viewing $E_{j-1}$ as the equation slot gives $j - 1$ bilinear equations $T(u_1, -, -), \dots, T(u_{j-1}, -, -)$ in $k[F_k \times G_k]$ of codimension $j - 1$. By Lemma~\ref{lem:bezout}, their zero locus has $m \le 2^{j-1}$ irreducible components $C_1, \dots, C_m$, each of codimension $j - 1$. Because $\GR(T) \ge j$, the full incidence cone $\{(y, z) : T(E_k, y, z) = 0\}$ has codimension at least $j$, so it cannot contain any $C_i$. Therefore, for each $i$, the set $U_i = \{u \in E_K : T(u, -, -)|_{C_i} \equiv 0\}$ is a proper $K$-subspace of $E_K$ containing $E_{j-1} \cap E_K$; its intersection with the $b_1$-dimensional complement is a proper subspace of $K^{b_1}$. By Lemma~\ref{lem:vandermonde}, some $u_j \in L_1$ avoids all $U_1, \dots, U_m$. Setting $E_j = E_{j-1} + k u_j$, the equation $T(u_j, -, -)$ fails to vanish on every component $C_i$, so the codimension rises to $j$: $\GR(T|_{E_j \times F_k \times G_k}) = j$.
+\item \emph{Slot $2$:} Now fix $E_j$ and consider $T_2 = T|_{E_j \times F_{j-1} \times G_k}$. Again $j - 1 = \GR(T^{(j-1)}) \le \GR(T_2) \le \dim F_{j-1} = j - 1$, so viewing \emph{slot $2$} as the equation slot yields $j - 1$ bilinear equations $T(-, v_1, -), \dots, T(-, v_{j-1}, -)$ on $E_j \times G_k$ of codimension $j - 1$ with at most $2^{j-1}$ irreducible components. Since $\GR(T|_{E_j \times F_k \times G_k}) = j$, the same argument selects $v_j \in L_2$ such that $F_j = F_{j-1} + k v_j$ satisfies $\GR(T|_{E_j \times F_j \times G_k}) = j$.
+\item \emph{Slot $3$:} Finally, consider $T_3 = T|_{E_j \times F_j \times G_{j-1}}$, which has $\GR(T_3) = j - 1$. Viewing \emph{slot $3$} as the equation slot yields $j - 1$ bilinear equations on $E_j \times F_j$ with at most $2^{j-1}$ irreducible components; since $\GR(T|_{E_j \times F_j \times G_k}) = j$, Lemma~\ref{lem:vandermonde} selects $w_j \in L_3$ giving $\GR(T|_{E_j \times F_j \times G_j}) = j$.
+\end{enumerate}
+Crucially, although the bad subspaces in slots $2$ and $3$ depend on the preceding choices $u_j$ and $(u_j, v_j)$, the search lists $L_1, L_2, L_3$ depend only on the old prefix; thus scanning $L_1 \times L_2 \times L_3$ is guaranteed to find a valid triple without ever revisiting earlier cubes.
+\end{proof}
+
+\subsection{Zero-Divisor Degree Bound for Nonreduced Complete Intersections}
+
+To test whether a candidate $j$-cube $(f_1, \dots, f_j)$ has geometric rank $j$ — given that $(f_1, \dots, f_{j-1})$ is already a regular sequence (since restricting to the old $(j-1) \times (j-1)$ variables already has height $j - 1$, and adding variables cannot drop height) — we need to decide whether the $j$-th bilinear form $f_j$ is a zero divisor on $A = k[x_1,\dots,x_j, y_1,\dots,y_j]/(f_1, \dots, f_{j-1})$. Even over $\Ftbar$, $A$ can be generically nonreduced (for example, $f_1 = x_1 y_1 + x_2 y_2$ and $f_2 = x_1 y_2$, where $(f_1, f_2)$ has a double component at $x_1 = y_2 = 0$), so tracing the full ring $A$ over a normalization can vanish identically in characteristic $2$. The following theorem overcomes this by projecting onto a minimal prime via a simultaneous separable Noether normalization.
+
+\begin{theorem}[Zero-divisor degree bound for graded complete intersections]
+\label{thm:zd-degree}
+Let $k$ be an algebraically closed field of arbitrary characteristic (in particular $k = \Ftbar$), let $S = k[z_1, \dots, z_v]$ be standard graded, let $f_1, \dots, f_r \in S$ be a homogeneous regular sequence of positive degrees $d_1, \dots, d_r$, put $A = S/(f_1, \dots, f_r)$, and set
+\[
+R = \sum_{i=1}^r (d_i - 1).
+\]
+If $f \in A$ is a homogeneous zero divisor on $A$ (including $f = 0$), then there exists a nonzero homogeneous element $h \in A_R$ such that $f h = 0$ in $A$.
+\end{theorem}
+
+\begin{proof}
+Because $A$ is a graded complete intersection, it is Cohen--Macaulay and hence unmixed: every associated prime of $A$ is a minimal prime of height $0$ in $A$ (corresponding to a homogeneous minimal prime of $(f_1, \dots, f_r)$ in $S$ of height $r$). Since the set of zero divisors of $A$ is the union of its associated primes, there exists a homogeneous minimal prime $P \subset A$ with $f \in P$. Put $m = v - r = \dim A = \dim(A/P)$.
+
+\medskip
+\noindent\textbf{Step 1: Simultaneous homogeneous Noether normalization and separable projection.}
+We construct $m$ linear forms $\ell_1, \dots, \ell_m \in S_1$ such that (a) $B = k[\ell_1, \dots, \ell_m] \hookrightarrow A$ is a finite homogeneous Noether normalization, and (b) the finite field extension $L / K$, where $L = \Frac(A/P)$ and $K = \Frac(B)$, is separable. (If $m = 0$, take the empty list of parameters: $B = k$, $A$ is Artinian, $A/P \cong k$, and $L/K = k/k$ is trivially separable.)
+
+For $m \ge 1$, parameterize $m$-tuples of linear forms $(\ell_1, \dots, \ell_m) \in (S_1)^m \cong \mathbb{A}^{mv}_k$:
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Noether normalization condition:} The projective zero scheme $\mathbb{P} Z(f_1, \dots, f_r) \subseteq \mathbb{P}^{v-1}_k$ has dimension $m - 1$. By projective elimination (properness of projective space), the set of tuples $(\ell_1, \dots, \ell_m)$ whose common projective zero locus $Z(\ell_1, \dots, \ell_m) \subseteq \mathbb{P}^{v-1}_k$ is disjoint from $\mathbb{P} Z(f_1, \dots, f_r)$ is a nonempty Zariski-open subset $\mathcal{U}_1 \subseteq (S_1)^m$. For any tuple in $\mathcal{U}_1$, by the projective Nullstellensatz the graded quotient $C = A/(\ell_1, \dots, \ell_m)$ has $C_d = 0$ for $d \gg 0$ and is therefore finite-dimensional over $k$. Lifting a homogeneous $k$-basis of $C$ to $A$ generates $A$ as a $B$-module by induction on degree; hence $A$ is finite over $B$, forcing $\dim B = \dim A = m$, so $\ell_1, \dots, \ell_m$ are algebraically independent over $k$ and $B \hookrightarrow A$ is a polynomial subring.
+\item \emph{Separability condition:} Because $A/P$ is a finitely generated integral domain of Krull dimension $m$ over the perfect field $k$, its fraction field $L = \Frac(A/P)$ has transcendence degree $m$ over $k$ and is separably generated over $k$ (Mac Lane's theorem~\cite{MacLane1939}, cf.~\cite[Theorem~26.9]{Matsumura1986}). Consequently, the $L$-vector space of K\"ahler differentials $\Omega^1_{L/k}$ has dimension $m$ and is spanned by $d\bar z_1, \dots, d\bar z_v$. Choosing a $k$-linear combination $\ell_a = \sum_{j=1}^v c_{aj} z_j$ gives $d\bar\ell_a = \sum_{j=1}^v c_{aj}\, d\bar z_j \in \Omega^1_{L/k}$. The condition that $d\bar\ell_1, \dots, d\bar\ell_m$ form an $L$-basis of $\Omega^1_{L/k}$ is the nonvanishing of the $m \times m$ determinant $\det(M(c))$ in a fixed $L$-basis of $\Omega^1_{L/k}$, which is a nonzero polynomial in the $mv$ scalars $c_{aj}$ with coefficients in $L$. Expanding this polynomial on a $k$-basis of the finite-dimensional $k$-subspace of $L$ spanned by its coefficients yields a finite collection of polynomials in $k[c_{aj}]$, not all zero. Their nonvanishing defines a nonempty Zariski-open subset $\mathcal{U}_2 \subseteq (S_1)^m$. For any tuple in $\mathcal{U}_1 \cap \mathcal{U}_2$, $L/K$ is a finite algebraic extension and $\Omega^1_{L/K} = \Omega^1_{L/k} / \Span_L(d\bar\ell_1, \dots, d\bar\ell_m) = 0$, which implies $L/K$ is separable~\cite[Theorem~26.6]{Matsumura1986}.
+\end{itemize}
+Because $\mathbb{A}^{mv}_k$ is irreducible and $k$ is infinite, $\mathcal{U}_1 \cap \mathcal{U}_2$ contains a $k$-rational point $(\ell_1, \dots, \ell_m)$.
+
+\medskip
+\noindent\textbf{Step 2: Free $B$-module structure and Artinian Gorenstein socle duality.}
+Since $A$ is Cohen--Macaulay of dimension $m$ and $\dim(A/(\ell_1, \dots, \ell_m)) = 0$, the parameters $\ell_1, \dots, \ell_m$ form a regular sequence on $A$, so $(f_1, \dots, f_r, \ell_1, \dots, \ell_m)$ is a homogeneous regular sequence of length $v$ in $S$. Let $C = A/(\ell_1, \dots, \ell_m) = S/(f_1, \dots, f_r, \ell_1, \dots, \ell_m)$. By the Koszul resolution of $C$ on the regular sequence $(f_1, \dots, f_r, \ell_1, \dots, \ell_m)$, the Hilbert series of $C$ is
+\[
+H_C(u) = \frac{\prod_{i=1}^r (1 - u^{d_i}) \cdot (1 - u)^m}{(1 - u)^v} = \prod_{i=1}^r (1 + u + \cdots + u^{d_i - 1}).
+\]
+In particular, $C_d = 0$ for $d > R = \sum_{i=1}^r (d_i - 1)$, $\dim_k C_R = 1$, and $H_C(u)$ is palindromic: $\dim_k C_d = \dim_k C_{R - d}$ for all $0 \le d \le R$. Furthermore, choosing homogeneous lifts $e_1, \dots, e_q \in A$ ($q = \prod_{i=1}^r d_i$) of a homogeneous $k$-basis of $C$ generates $A$ over $B$ by degree induction, and comparing Hilbert series $H_A(u) = H_C(u)/(1-u)^m = H_B(u) H_C(u)$ shows that $e_1, \dots, e_q$ form a free homogeneous $B$-basis of $A$.
+
+We compute the graded socle $\Soc(C) = (0 :_C \mathfrak{m}_C)$ by evaluating $\Tor^S_v(C, k)$ in two ways:
+\begin{itemize}[leftmargin=1.5em]
+\item Resolving $k = S/(z_1, \dots, z_v)$ by the graded Koszul complex $K_\bullet(z_1, \dots, z_v)$ gives $\Tor^S_v(C, k) \cong \ker\bigl(C(-v) \to C(-v+1)^v\bigr) = \Soc(C)(-v)$.
+\item Resolving $C$ by the graded Koszul complex $K_\bullet(f_1, \dots, f_r, \ell_1, \dots, \ell_m)$ yields $\Tor^S_v(C, k) \cong k\bigl(-\sum_{i=1}^r d_i - m\bigr) = k(-R - v)$.
+\end{itemize}
+Comparing graded shifts yields $\Soc(C) \cong k(-R)$, so $\Soc(C) = C_R$ is $1$-dimensional in degree $R$. Because $C$ is a graded Artinian local ring with maximal ideal $\mathfrak{m}_C = \bigoplus_{d \ge 1} C_d$, every nonzero homogeneous element $c \in C_d$ generates a nonzero ideal $(c)$ that meets $\Soc(C)$ (take the largest $t \ge 0$ with $\mathfrak{m}_C^t \cdot c \neq 0$, whence $0 \neq \mathfrak{m}_C^t \cdot c \subseteq \Soc(C) = C_R$). Thus for every nonzero $c \in C_d$, there exists $c' \in C_{R - d}$ with $c c' \neq 0$ in $C_R \cong k$. Hence multiplication $C_d \times C_{R - d} \to C_R \cong k$ is a nondegenerate bilinear pairing for every $d$.
+
+\medskip
+\noindent\textbf{Step 3: Perfect $B$-pairing via top-basis projection.}
+Order the free homogeneous $B$-basis $e_1, \dots, e_q$ of $A$ so that $e_q \in A_R$ lifts the generator of $C_R$, and define the $B$-linear projection $\mu \colon A \to B$ extracting the coordinate of $e_q$. Since $\deg(e_q) = R$, $\mu$ is homogeneous of degree $-R$: $\mu(A_d) \subseteq B_{d - R}$. Consider the $B$-linear homomorphism
+\[
+\Psi \colon A \longrightarrow \Hom_B(A, B), \qquad \Psi(u)(a) = \mu(u a).
+\]
+Let $M = (\mu(e_\alpha e_\beta))_{1 \le \alpha, \beta \le q} \in B^{q \times q}$ be the Gram matrix of $\Psi$ in the basis $(e_1, \dots, e_q)$. Each entry $M_{\alpha\beta} = \mu(e_\alpha e_\beta)$ is homogeneous in $B$ of degree $\deg e_\alpha + \deg e_\beta - R$. Therefore, every term in $\det M$ is homogeneous of degree
+\[
+\sum_{\alpha=1}^q \deg e_\alpha + \sum_{\beta=1}^q \deg e_\beta - q R = 2 \sum_{\alpha=1}^q \deg e_\alpha - q R = 0,
+\]
+because $\dim_k C_d = \dim_k C_{R - d}$ pairs every basis element of degree $d$ with one of degree $R - d$. Thus $\det M \in B_0 = k$. Reducing $M$ modulo $\mathfrak{m}_B = (\ell_1, \dots, \ell_m)$ gives the Gram matrix of the multiplication pairing $C \times C \to C_R \cong k$, which is block-antidiagonal with nonsingular blocks by Step~2. Hence $\det M \in k^\times$, so $M$ is invertible over $B$ and $\Psi \colon A \xrightarrow{\sim} \Hom_B(A, B)$ is a $B$-module isomorphism.
+
+\medskip
+\noindent\textbf{Step 4: Degree-$0$ field trace lift and annihilation.}
+Let $\pi \colon A \to A/P \hookrightarrow L$ be the canonical projection. Since $A$ is integral over $B$, every $\bar a \in A/P$ is integral over $B$, hence all conjugates of $\bar a$ in a normal closure of $L/K$ are integral over $B$, so their sum $\Tr_{L/K}(\bar a) \in K$ is integral over $B$. Because the polynomial ring $B = k[\ell_1, \dots, \ell_m]$ is a unique factorization domain and therefore integrally closed in $K = \Frac(B)$~\cite[Chapter~5]{AtiyahMacdonald}, we have $\Tr_{L/K}(\bar a) \in B$. Define the $B$-linear functional
+\[
+\tau \colon A \longrightarrow B, \qquad \tau(a) = \Tr_{L/K}(\pi(a)).
+\]
+We verify two properties of $\tau$:
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item \emph{$\tau$ is nonzero:} Since $L/K$ is finite separable, $\Tr_{L/K} \colon L \to K$ is nonzero. Moreover, because $A/P$ is a finite integral domain over $B$, localizing $A/P$ at $B \setminus \{0\}$ produces a finite $K$-algebra domain, hence a field equal to $L$. Thus every $z \in L$ can be written as $z = \pi(a)/b$ for some $a \in A$ and $0 \neq b \in B$. Choosing $z \in L$ with $\Tr_{L/K}(z) \neq 0$ yields $\tau(a) = b \Tr_{L/K}(z) \neq 0$ (this denominator-clearing argument is mechanized as \lean{Cubes.trace\_witness}).
+\item \emph{$\tau$ is homogeneous of degree $0$:} For any $\lambda \in k^\times$, let $\sigma_\lambda$ denote the graded $k$-automorphism of $S$ sending $z_j \mapsto \lambda z_j$. Because $(f_1, \dots, f_r)$, $P$, and $(\ell_1, \dots, \ell_m)$ are homogeneous, $\sigma_\lambda$ descends to graded automorphisms of $B$ and $A/P$ and extends to field automorphisms of $K$ and $L$. If $(w_1, \dots, w_s)$ is a $K$-basis of $L$ and $a \in A_d$ is homogeneous of degree $d$, then $(\sigma_\lambda(w_1), \dots, \sigma_\lambda(w_s))$ is also a $K$-basis of $L$, and the multiplication matrix of $\sigma_\lambda(\pi(a)) = \lambda^d \pi(a)$ in the $\sigma_\lambda$-basis is obtained by applying $\sigma_\lambda$ entrywise to the multiplication matrix of $\pi(a)$ in $(w_1, \dots, w_s)$. Taking traces yields
+\[
+\lambda^d \tau(a) = \Tr_{L/K}(\lambda^d \pi(a)) = \sigma_\lambda\bigl(\Tr_{L/K}(\pi(a))\bigr) = \sigma_\lambda(\tau(a)).
+\]
+Since $k$ is infinite, a polynomial in $B$ scaling by $\lambda^d$ under $\sigma_\lambda$ for all $\lambda \in k^\times$ must be homogeneous of degree $d$: $\tau(A_d) \subseteq B_d$.
+\end{enumerate}
+
+By Step~3, there is a unique $h \in A$ such that $\mu(h a) = \tau(a)$ for all $a \in A$. Because $\tau \neq 0$, we have $h \neq 0$. Because $f \in P$, $\pi(f a) = 0$ and hence $\mu((fh) a) = \mu(h(fa)) = \tau(fa) = 0$ for all $a \in A$; injectivity of $\Psi$ yields $f h = 0$ (this separator step is mechanized as \lean{Cubes.separator}). Finally, decompose $h = \sum_t h_t$ into homogeneous components $h_t \in A_t$. For every homogeneous $a \in A_d$, $\tau(a) \in B_d$ equals $\sum_t \mu(h_t a)$ where $\mu(h_t a) \in B_{t + d - R}$. Equating homogeneous parts gives $\mu(h_t a) = 0$ for every $t \neq R$ and every homogeneous $a$, hence $\Psi(h_t) = 0$ and $h_t = 0$ for all $t \neq R$. Thus $0 \neq h = h_R \in A_R$ with $f h = 0$.
+\end{proof}
+
+\subsection{Bigraded Koszul Regularity Test in Degree \texorpdfstring{$j + 1$}{j + 1}}
+
+Now let $T^{(j)}$ be a candidate $j \times j \times j$ cube over $K \subseteq k$, represented by $j$ bilinear forms $f_1, \dots, f_j \in K[x_1, \dots, x_j, y_1, \dots, y_j]$ of bidegree $(1, 1)$, where the prefix $(f_1, \dots, f_{j-1})$ restricted to the old $(j-1)$ variables already has height $j - 1$.
+
+\begin{corollary}[Bidegree regularity test]
+\label{cor:koszul-test}
+Under the prefix assumption above, $T^{(j)}$ is a full $j$-cube ($\GR(T^{(j)}) = j$) if and only if for every pair of nonnegative integers $(p, q)$ with $p + q = j - 1$, the $K$-subspace $(f_1, \dots, f_j)_{p+1, q+1}$ of bidegree-$(p+1, q+1)$ polynomials in the ideal $(f_1, \dots, f_j)$ has dimension equal to the regular Koszul value
+\begin{equation}
+\label{eq:hilbert-bideg}
+H_{\mathrm{reg}}(j; p, q) = \sum_{a=1}^{\min(p+1, q+1, j)} (-1)^{a+1} \binom{j}{a} \binom{j + p - a}{p + 1 - a} \binom{j + q - a}{q + 1 - a}.
+\end{equation}
+\end{corollary}
+
+\begin{proof}
+Because $(f_1, \dots, f_{j-1})$ already has height $j - 1$ modulo $(x_j, y_j)$, it has height $j - 1$ in $S = k[x_1,\dots,x_j, y_1,\dots,y_j]$ and is therefore a homogeneous regular sequence in $S$ (Lemma~\ref{lem:bezout}). Set $A = S/(f_1, \dots, f_{j-1})$. Since $A$ is Cohen--Macaulay, $\GR(T^{(j)}) = j \iff \operatorname{ht}(f_1, \dots, f_j) = j \iff f_j$ is a non-zero-divisor on $A$. Applying Theorem~\ref{thm:zd-degree} with $v = 2j$, $r = j - 1$, and $d_i = 2$ gives $R = j - 1$: $f_j$ is a non-zero-divisor on $A$ if and only if multiplication $\cdot f_j \colon A_{j-1} \to A_{j+1}$ is injective.
+
+Consider the exact sequence of finite-dimensional $k$-vector spaces in total degree $j + 1$,
+\[
+0 \longrightarrow (0 :_A f_j)_{j-1} \longrightarrow A_{j-1} \xrightarrow{\;\cdot f_j\;} A_{j+1} \longrightarrow (A / f_j A)_{j+1} \longrightarrow 0.
+\]
+Thus $\cdot f_j$ is injective on $A_{j-1}$ iff $\dim_k (A/f_j A)_{j+1} = \dim_k A_{j+1} - \dim_k A_{j-1}$, equivalently iff $\dim_k (f_1, \dots, f_j)_{j+1}$ attains its maximum possible (regular) value. Because $f_1, \dots, f_j$ are bigraded of bidegree $(1, 1)$, the entire exact sequence splits by bidegree $(p+1, q+1)$ with $p + q = j - 1$ (note that $(f_1, \dots, f_j)_{j+1, 0} = (f_1, \dots, f_j)_{0, j+1} = 0$). In each bidegree $(p+1, q+1)$, $\dim_k (f_1, \dots, f_j)_{p+1, q+1} \le H_{\mathrm{reg}}(j; p, q)$ with equality iff multiplication by $f_j$ is injective on $A_{p, q}$. Finally, when $(f_1, \dots, f_j)$ is regular, the bigraded Koszul resolution
+\[
+0 \to \Lambda^j S(-j, -j) \to \cdots \to \Lambda^2 S(-2, -2) \to \Lambda^1 S(-1, -1) \to (f_1, \dots, f_j) \to 0
+\]
+is exact; taking the alternating sum of dimensions in bidegree $(p+1, q+1)$ using $\dim_k S_{u, v} = \binom{j + u - 1}{u} \binom{j + v - 1}{v}$ gives~\eqref{eq:hilbert-bideg}. Because matrix rank is invariant under field extension $K \hookrightarrow k$, it suffices to compute these ranks over $K$.
+\end{proof}
+
+\subsection{Deterministic Quadratic Extension Tower and \texorpdfstring{$2^{O(g)} N^{O(1)}$}{Single-Exponential} Bit Complexity}
+
+To prove Theorem~\ref{thm:main2}, we construct the working field $K = \F_{2^D}$ deterministically as a tower of Artin--Schreier quadratic extensions and bound the bit complexity.
+
+\begin{lemma}[Deterministic quadratic extension tower]
+\label{lem:tower}
+Given an integer $M \ge 1$, let $D = 2^{\lceil \log_2(\lfloor \log_2 M \rfloor + 1) \rceil}$ be the smallest power of two with $2^D > M$. A representation of $\F_{2^D}$ can be constructed deterministically in $O(D^{4})$ bit operations, such that addition takes $O(D)$ bit operations, multiplication takes $O(D^{\log_2 5})$ bit operations, and inversion takes $O(D^{1 + \log_2 5})$ bit operations.
+\end{lemma}
+
+\begin{proof}
+Construct $\Ft = F_0 \subset F_1 \subset \cdots \subset F_s = \F_{2^D}$ where $2^s = D$ and $[F_r : F_{r-1}] = 2$. At level $r$ ($1 \le r \le s$), the Artin--Schreier map $\wp(x) = x^2 + x$ on $F_{r-1}$ is $\Ft$-linear with kernel $\Ft$ of dimension $1$, so its image has codimension $1$ in $F_{r-1}$. Computing $\wp$ on the $2^{r-1}$ basis vectors of $F_{r-1}$ and testing standard basis vectors by binary Gaussian elimination deterministically finds $a_r \in F_{r-1} \setminus \wp(F_{r-1})$ in $O((2^{r-1})^3 + 2^{r-1} \cdot 5^{r-1})$ bit operations. Then $X^2 + X + a_r$ has no root in $F_{r-1}$, hence is irreducible, giving $F_r = F_{r-1}[X]/(X^2 + X + a_r)$.
+
+Multiplying two elements $x_0 + x_1 X$ and $y_0 + y_1 X$ in $F_r$ uses $4$ multiplications in $F_{r-1}$ for convolution plus $1$ multiplication by $a_r$ to reduce $c X^2 \equiv c X + c a_r$, yielding the recurrence $T_{\mathrm{mul}}(2^r) \le 5 T_{\mathrm{mul}}(2^{r-1}) + O(2^r)$, hence $T_{\mathrm{mul}}(D) = O(5^s) = O(D^{\log_2 5})$ bit operations (and $O(D^2)$ or better with Karatsuba). Inversion $x^{-1} = x^{2^D - 2} = \prod_{i=1}^{D-1} x^{2^i}$ takes $D$ squarings and $D - 1$ multiplications, i.e., $O(D^{1 + \log_2 5})$ bit operations. Constructing the entire tower takes $\sum_{r=1}^s O(2^{3r} + 2^r 5^r) = O(D^{1 + \log_2 5}) \le O(D^4)$ bit operations.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main2}]
+If $g = 0$, accept immediately with empty lists. If $g > \min(n_1, n_2, n_3)$, reject immediately since $\GR(T) \le \min(n_1, n_2, n_3)$. Otherwise set $M = \max_{1 \le j \le g} \max_{r \in \{1,2,3\}} (n_r - j) 2^{j-1} \le N 2^{g-1}$ and build the deterministic working field $K = \F_{2^D}$ from Lemma~\ref{lem:tower}, where $D = O(g + \log N)$ and $|K| > M$.
+
+Maintain a valid nested full-cube frame $(u_1, \dots, u_{j-1})$, $(v_1, \dots, v_{j-1})$, $(w_1, \dots, w_{j-1})$ over $K$, starting empty at $j = 1$. At step $j \in \{1, \dots, g\}$:
+\begin{enumerate}[leftmargin=2em]
+\item Build the candidate lists $L_1, L_2, L_3$ of Proposition~\ref{prop:cube-extend} using elimination to find complement coordinates; $|L_r| \le b_r + (b_r - 1) 2^{j-1} + 1 \le N 2^{j-1} + 1$.
+\item Stream all triples $(u_j, v_j, w_j) \in L_1 \times L_2 \times L_3$. For each triple, compute the restricted $j \times j \times j$ cube $T^{(j)}$ over $K$, first check conciseness in all three slots (any flattening radical drops $\GR$ below $j$), and then run the bigraded Koszul rank test of Corollary~\ref{cor:koszul-test} across all $p + q = j - 1$.
+\item Accept the first passing triple and advance to $j + 1$. If no triple passes, return \texttt{False}.
+\end{enumerate}
+Correctness follows immediately by induction on $j$ from Proposition~\ref{prop:cube-extend} and Corollary~\ref{cor:koszul-test}.
+
+For complexity, at step $j \le g$ there are $|L_1| |L_2| |L_3| = O(N^3 2^{3j})$ triples, streamed with no recursion. Forming $T^{(j)}$ takes $O(N^3 j)$ field operations. In Corollary~\ref{cor:koszul-test}, for each $p + q = j - 1$, the number of bidegree-$(p+1, q+1)$ monomials (columns of the elimination matrix) is
+\[
+\binom{j + p}{p + 1} \binom{j + q}{q + 1} \le 2^{j+p} \cdot 2^{j+q} = 2^{3j - 1} \le 2^{3j}
+\]
+(mechanized as \lean{Cubes.array\_size}), and the number of rows (multiplying $j$ equations by bidegree-$(p, q)$ monomials) is at most $j \cdot \binom{j + p - 1}{p} \binom{j + q - 1}{q} \le j 2^{3j}$. Dense Gaussian elimination over $K$ therefore uses $O(j 2^{9j})$ field operations per bidegree, hence $O(j^2 2^{9j})$ field operations per triple. By Lemma~\ref{lem:tower}, each field operation costs $O(D^{1 + \log_2 5}) = O((g + \log N)^{3.33})$ bit operations. Summing over all $O(N^3 2^{3j})$ triples and $j = 1, \dots, g$ yields total deterministic work
+\[
+\sum_{j=1}^g O\bigl(N^3 2^{3j} \cdot (N^3 j + j^2 2^{9j}) \cdot (g + \log N)^{1 + \log_2 5}\bigr) = 2^{O(g)} N^{O(1)}
+\]
+bit operations and space. Finally, testing $g = 1, 2, \dots$ sequentially until the first rejection stops at $g = \GR(T) + 1$ and computes $\GR(T)$ exactly in $2^{O(\GR(T))} N^{O(1)}$ deterministic bit operations.
+\end{proof}
+
+\subsection{Sharpness of Degree \texorpdfstring{$j + 1$}{j + 1} and Obstructions to Bounded-Degree Hilbert Tests}
+
+Two explicit constructions demonstrate that the degree-$j + 1$ bound of Theorem~\ref{thm:zd-degree} and Corollary~\ref{cor:koszul-test} cannot be lowered, and that fixed-degree Hilbert-function invariants in a single equation slot cannot separate geometric ranks.
+
+\begin{proposition}[Sharp degree-$(j+1)$ zero-divisor cubes]
+\label{prop:sharp-cube}
+For every $j \ge 3$ and every nonempty proper subset $S \subsetneq \{1, \dots, j - 1\}$, consider the concise $j \times j \times j$ binary tensor whose $j$ bilinear forms are $f_i = x_i y_i$ ($1 \le i < j$) and
+\[
+f_j = y_j \sum_{i \in S} x_i + x_j \sum_{i \in \{1, \dots, j-1\} \setminus S} y_i.
+\]
+Then $\GR = j - 1$, yet the ideal $(f_1, \dots, f_j)$ agrees with the regular Koszul Hilbert function in every total degree $d \le j$, exhibiting its first rank drop (of dimension exactly $1$) in total degree $j + 1$. Adding $x_j y_j$ to $f_j$ raises $\GR$ to $j$.
+\end{proposition}
+
+\begin{proof}
+The monomial ideal $I = (x_1 y_1, \dots, x_{j-1} y_{j-1})$ is the radical intersection of the $2^{j-1}$ coordinate primes obtained by picking one variable from each pair $\{x_i, y_i\}$. The form $f_j$ vanishes identically on the unique component $C^*$ defined by $\{x_i = 0 : i \in S\} \cup \{y_i = 0 : i \notin S\}$, so $\GR = j - 1$. A class $h \in S/I$ annihilates $f_j$ iff it vanishes on all $2^{j-1} - 1$ other components. Since flipping any single index $i \in \{1, \dots, j-1\}$ moves off $C^*$, every surviving monomial of $h$ must be divisible by $y_i$ for $i \in S$ and by $x_i$ for $i \notin S$, hence by the unique degree-$(j-1)$ monomial $m^* = \prod_{i \in S} y_i \prod_{i \notin S} x_i$. Conversely, $m^* f_j \in I$. Thus $(0 :_{S/I} f_j)$ vanishes in all degrees $< j - 1$ and is $1$-dimensional in degree $j - 1$, placing the first Hilbert discrepancy strictly in degree $j + 1$. Adding $x_j y_j$ makes $f_j$ nonzero on $C^*$ as well, yielding $\GR = j$.
+\end{proof}
+
+\begin{proposition}[Obstruction to fixed-degree Hilbert tests]
+\label{prop:hilbert-obstruction}
+For any integers $m > 2h > 0$, there exist two concise $(m+1)h \times (m+1)h \times m$ binary tensors $T_1, T_2$ with $\GR(T_1) = \SR_{\Ft}(T_1) = 2h$ and $\GR(T_2) = \SR_{\Ft}(T_2) = m$ whose third-slot bilinear ideals have identical Hilbert functions in every bidegree $(p, q)$ of total degree $p + q \le 2h + 1$, with first excess $\binom{m}{2h + 1}$ at total degree $2h + 2$.
+\end{proposition}
+
+\begin{proof}
+Partition the first and second slots into common coordinates $u, v \in \Ft^h$ and private coordinates $x_i, y_i \in \Ft^h$ ($1 \le i \le m$), and compare the two systems of $m$ bilinear equations
+\[
+f_i = u \cdot y_i + v \cdot x_i \quad (T_1), \qquad f'_i = x_i \cdot y_i + \1_{i=1}\, u \cdot v \quad (T_2).
+\]
+For $T_2$, the $m$ equations involve disjoint variable sets, so they form a regular sequence and $\GR(T_2) = \SR_{\Ft}(T_2) = m$. For $T_1$, setting $u = v = 0$ gives a vanishing box of cost $2h$ (hence $\GR(T_1) \le \SR_{\Ft}(T_1) \le 2h$); conversely, off the codimension-$2h$ locus $u = v = 0$, the $m$ equations impose $m$ independent linear conditions on the private variables, so that stratum has codimension $m > 2h$, giving $\GR(T_1) = \SR_{\Ft}(T_1) = 2h$.
+
+Assign a fine $\N^{m+1}$-multigrading to $T_1$ recording the degree in the common variables $(u, v)$ and in each private block $(x_i, y_i)$ separately. Because any subsystem of at most $2h$ labels $i$ has at most $2h$ equations whose off-common codimension is at most $2h$ and on-common codimension is $2h$, every subsystem of at most $2h$ equations is regular. Therefore, in every multidegree supported on at most $2h$ private labels, the Hilbert function of $(f_1, \dots, f_m)$ coincides with the regular Koszul value. Because every generator $f_i$ has common degree $1$ and private degree $1$ in a single label $i$, any polynomial in $(f_1, \dots, f_m)$ of total degree at most $2h + 1$ has common degree at least $1$, hence total private degree at most $2h$, and therefore involves at most $2h$ private labels. Summing over fine multidegrees yields exact agreement with $T_2$ in every bidegree $(p, q)$ of total degree $p + q \le 2h + 1$.
+
+At total degree $2h + 2$, fix any subset of $2h + 1$ private labels and write $w_i = (y_i, x_i)$ and $c = (u, v)$ as length-$2h$ vectors so that $f_i = c \cdot w_i$. Let $\Delta_i$ be the $2h \times 2h$ maximal minor of the $2h \times (2h+1)$ matrix $(w_i)$ omitting column $i$. Expanding the singular $(2h+1) \times (2h+1)$ determinant formed by appending $c^{\mathsf T} (w_i)$ yields the syzygy $\sum \Delta_i f_i = 0$ of common degree $1$ and private degree $1$ in each of the $2h + 1$ chosen labels. No Koszul syzygy lies in common degree $1$ (since every $f_i$ has common degree $1$), and over the fraction field of the private variables the $2h \times (2h+1)$ generic matrix has a $1$-dimensional kernel whose coordinates $\Delta_i$ share no nonconstant common factor; hence each $(2h+1)$-subset contributes an excess of exactly $1$, totaling $\binom{m}{2h+1}$.
+\end{proof}
+
+% ==============================================================================
+\section{Elementary GIT-Free Proof of \texorpdfstring{$\GR(T) \le \SR_{\Ft}(T) \le \lfloor \frac{5}{2} \GR(T) \rfloor$}{GR(T) <= SR\_F2(T) <= floor(5/2 GR(T))}}
+\label{sec:comparison}
+
+As credited in Section~\ref{sec:intro}, Tomar~\cite{Tomar2026a,Tomar2026b} proved $\SR_{\F}(T) \le \lfloor \frac{5}{2} \GR(T) \rfloor$ over every perfect field $\F$. Here we present our independent, elementary, GIT-free proof over $\Ft$ (Theorem~\ref{thm:main3}), focusing on the written algebraic bridge identifying our Lean generating-tuple rank with $\GR(T)$ and summarizing the mechanized derivation, Frobenius-descent, and asymmetric-rounding steps.
+
+\subsection{Generating-Tuple Score and Algebraic Bridge to \texorpdfstring{$\GR(T)$}{GR(T)}}
+\label{sec:bridge}
+
+Given a binary $3$-tensor $T \colon \Ft^{n_1} \times \Ft^{n_2} \times \Ft^{n_3} \to \Ft$, for any field extension $K / \Ft$ and any tuple $\xi = (\xi_1, \dots, \xi_{n_1}) \in K^{n_1}$, let $M_1(\xi) \in K^{n_2 \times n_3}$ denote the contraction $\sum_{i=1}^{n_1} \xi_i T(e_i, -, -)$. Define the \emph{generating-tuple rank} (formalized as \lean{BinaryTensorFPT.Tuple.rank}) by
+\begin{equation}
+\label{eq:tuple-rank}
+\rho_{\mathrm{tup}}(T) := \min\bigl\{\, n_1 - \trdeg_{\Ft}(K) + \rk_K M_1(\xi) \;:\; K/\Ft \text{ a field},\; \xi \in K^{n_1},\; K = \Ft(\xi) \,\bigr\}.
+\end{equation}
+
+\begin{theorem}[Identification of generating-tuple rank with $\GR(T)$]
+\label{thm:tuple-eq-gr}
+For every finite-dimensional binary $3$-tensor $T \colon \Ft^{n_1} \times \Ft^{n_2} \times \Ft^{n_3} \to \Ft$,
+\[
+\rho_{\mathrm{tup}}(T) = \GR(T).
+\]
+\end{theorem}
+
+\begin{proof}
+Let $R = \Ft[x_1, \dots, x_{n_1}]$ and $R_k = k[x_1, \dots, x_{n_1}] = R \otimes_{\Ft} k$, where $k = \Ftbar$. For $0 \le s \le m = \min(n_2, n_3)$, let $I_{s+1} \subseteq R$ be the homogeneous ideal generated by all $(s+1) \times (s+1)$ minors of the symbolic matrix $M_1(x) = \sum_{i=1}^{n_1} x_i T(e_i, -, -)$ (with $I_{m+1} = (0)$), so that $I_{s+1} R_k$ defines the rank locus $V_s \subseteq \mathbb{A}^{n_1}_k$.
+
+First, we claim that $\dim(R/I_{s+1}) = \dim(R_k / I_{s+1} R_k) = \dim V_s$ (with the convention $\dim(0) = -\infty$ when $1 \in I_{s+1}$). Indeed, $I_{s+1}$ is homogeneous, so $(R_k / I_{s+1} R_k)_d = (R / I_{s+1})_d \otimes_{\Ft} k$ has the same dimension over $k$ as $(R / I_{s+1})_d$ over $\Ft$ for every degree $d \ge 0$; thus $R / I_{s+1}$ and $R_k / I_{s+1} R_k$ have identical Hilbert functions and hence identical Krull dimensions~\cite[Theorem~13.4]{Matsumura1986} (alternatively, $\Ft \hookrightarrow k$ is an integral, faithfully flat field extension, which preserves Krull dimension of any finitely generated algebra). By Hilbert's Nullstellensatz over the algebraically closed field $k$, passing to the radical $\sqrt{I_{s+1} R_k}$ preserves the prime spectrum and identifies $\dim(R_k / I_{s+1} R_k)$ with $\dim V_s$.
+
+Now we prove the two inequalities between $\rho_{\mathrm{tup}}(T)$ and $\GR(T) = \min_{0 \le s \le m} (s + n_1 - \dim V_s)$ (Proposition~\ref{prop:gr-basic}(i)):
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{$\GR(T) \le \rho_{\mathrm{tup}}(T)$:} Take any generating tuple $\xi \in K^{n_1}$ with $K = \Ft(\xi)$, and set $s = \rk_K M_1(\xi) \le m$. Consider the $\Ft$-algebra homomorphism $\mathrm{ev}_\xi \colon R \to K$, $x_i \mapsto \xi_i$. Its kernel $\mathfrak{p} = \ker(\mathrm{ev}_\xi)$ is a prime ideal of $R$ containing $I_{s+1}$ (every $(s+1)$-minor of $M_1(\xi)$ vanishes). Because $\xi$ generates $K$ as a field over $\Ft$, $K \cong \Frac(R/\mathfrak{p})$. For any finitely generated integral domain $R/\mathfrak{p}$ over a field $\Ft$, Krull dimension equals transcendence degree of the fraction field~\cite[Theorem~A, Chapter~13]{Eisenbud1995}, so
+\[
+\trdeg_{\Ft}(K) = \dim(R/\mathfrak{p}) \le \dim(R/I_{s+1}) = \dim V_s.
+\]
+Hence $\GR(T) \le s + n_1 - \dim V_s \le n_1 - \trdeg_{\Ft}(K) + \rk_K M_1(\xi)$. Minimizing over $(K, \xi)$ gives $\GR(T) \le \rho_{\mathrm{tup}}(T)$.
+
+\item \emph{$\rho_{\mathrm{tup}}(T) \le \GR(T)$:} Choose $0 \le s \le m$ minimizing $s + n_1 - \dim V_s$. Since $0 \in V_s$, $I_{s+1} \neq R$, so $R/I_{s+1}$ is a nonzero finitely generated $\Ft$-algebra of Krull dimension $\dim V_s$. Choose a minimal prime $\mathfrak{p} \supseteq I_{s+1}$ in $R$ attaining $\dim(R/\mathfrak{p}) = \dim(R/I_{s+1}) = \dim V_s$. Set $K = \Frac(R/\mathfrak{p})$ and let $\xi_i = (x_i \bmod \mathfrak{p}) \in K$. Then $K = \Ft(\xi)$, $\trdeg_{\Ft}(K) = \dim(R/\mathfrak{p}) = \dim V_s$, and every $(s+1)$-minor of $M_1(\xi)$ lies in $\mathfrak{p}$, hence vanishes in $K$, giving $\rk_K M_1(\xi) \le s$. Therefore
+\[
+\rho_{\mathrm{tup}}(T) \le n_1 - \trdeg_{\Ft}(K) + \rk_K M_1(\xi) \le n_1 - \dim V_s + s = \GR(T). \qedhere
+\]
+\end{itemize}
+\end{proof}
+
+Notice that the proof holds cleanly over $\Ft$ with zero inseparability issues: even if $K = \Frac(R/\mathfrak{p})$ is transcendental and imperfect, Krull dimension equals transcendence degree unconditionally for every affine domain over a field.
+
+\subsection{Tangent Box, Frobenius Descent, and Asymmetric Rounding}
+
+We now outline the three mechanized components proving $\rho_{\mathrm{tup}}(T) \le \SR_{\Ft}(T) \le \lfloor \frac{5}{2} \rho_{\mathrm{tup}}(T) \rfloor$ (fully verified in Lean~4 by \lean{BinaryTensorFPT.Asymmetric.comparison}).
+
+\paragraph{1. Tangent vanishing box via Mac Lane derivations (\lean{Geometric}, \lean{Tuple}, \lean{Generic}).}
+Let $\xi \in K^{n_1}$ achieve $\rho_{\mathrm{tup}}(T)$ with $K = \Ft(\xi)$, $t = \trdeg_{\Ft}(K)$, and $s = \rk_K M_1(\xi)$ (attainment is mechanized in \lean{Tuple.attainment}, using a rational function field on $n_1 - a$ parameters to prove the lower bound $\rho_{\mathrm{tup}}(T) \le \SR_{\Ft}(T)$ as well). Because $\Ft$ is perfect, $K/\Ft$ admits a finite separating transcendence basis $z_1, \dots, z_t$~\cite{MacLane1939}. The localization $\Ft[z] \to \Ft(z)$ and the finite separable algebraic extension $\Ft(z) \to K$ are both formally \'etale, so base-changing the differential basis of $\Ft[z]$ yields $\dim_K \Der_{\Ft}(K, K) = t$. Moreover, the evaluation map $\Der_{\Ft}(K, K) \to K^{n_1}$, $D \mapsto (D\xi_1, \dots, D\xi_{n_1})$, is injective by induction on field generation by $\xi$, so its image $U_{\tan} \le K^{n_1}$ has dimension $t$ (\lean{Tuple.dimension}).
+
+Set $Y_{\tan} = \ker M_1(\xi) \le K^{n_2}$ and $Z_{\tan} = \ker M_1(\xi)^{\mathsf T} \le K^{n_3}$. For any $D \in \Der_{\Ft}(K, K)$, $y \in Y_{\tan}$, and $z \in Z_{\tan}$, applying $D$ to the identity $T(\xi, y, z) = 0$ via the trilinear Leibniz rule (\lean{Geometric.differentiate}, using that $T$ has $\Ft$-coefficients killed by $D$) yields
+\[
+0 = D\bigl(T(\xi, y, z)\bigr) = T(D\xi, y, z) + T(\xi, Dy, z) + T(\xi, y, Dz) = T(D\xi, y, z),
+\]
+because $T(\xi, Dy, z) = 0$ ($z \in Z_{\tan}$) and $T(\xi, y, Dz) = 0$ ($y \in Y_{\tan}$). Hence $(U_{\tan}, Y_{\tan}, Z_{\tan})$ is a vanishing box for $T$ over $K$ with codimension triple
+\begin{equation}
+\label{eq:tangent-costs}
+\bigl(\codim U_{\tan},\; \codim Y_{\tan},\; \codim Z_{\tan}\bigr) = (n_1 - t,\; s,\; s),
+\end{equation}
+satisfying $(n_1 - t) + s = \rho_{\mathrm{tup}}(T)$ (\lean{Tuple.tangent\_box}).
+
+\paragraph{2. Uniquely minimizing weighted flags and Frobenius descent (\lean{Adapted}, \lean{Descent}).}
+Over any extension $K / \Ft$, a \emph{weighted flag} assigns real weights $p \in [0, 1]^{n_1}, q \in [0, 1]^{n_2}, r \in [0, 1]^{n_3}$ to three bases $(b, c, e)$ of $K^{n_1}, K^{n_2}, K^{n_3}$ such that $p_i + q_j + r_k \ge 1$ whenever $T(b_i, c_j, e_k) \neq 0$. Equivalently, for every threshold triple $(\alpha, \beta, \gamma)$ with $\alpha + \beta + \gamma < 1$, $T$ vanishes on the sublevel product $U_{<\alpha} \times V_{<\beta} \times W_{<\gamma}$. Minimize the asymmetric linear price
+\[
+L_2(p, q, r) = 2\sum_{i=1}^{n_1} p_i + \sum_{j=1}^{n_2} q_j + \sum_{k=1}^{n_3} r_k,
+\]
+and among its minimizers minimize the strictly convex tie-breaker $\sum p_i^2 + \sum q_j^2 + \sum r_k^2$. Compactness across the finitely many realizable support patterns guarantees attainment (\lean{Descent.minimum}).
+
+Any two weighted flags in one vector space admit a \emph{simultaneous adapted basis}: ordering the first basis by weight and selecting for each coordinate pivot a vector in the earliest possible sublevel of the second flag produces a triangular common basis (\lean{Adapted.simultaneous}). If two optimal weighted flags had distinct sublevel spaces in any slot, their midpoint in the simultaneous adapted bases would remain feasible with the same linear price $L_2$ and strictly smaller squared norm, a contradiction; thus the optimal weighted flag is \emph{unique} (\lean{Descent.unique}).
+
+Because $T$ has $\Ft$-coefficients, applying entrywise squaring $x \mapsto x^2$ to all basis vectors preserves linear independence and preserves the support of $T$, hence fixes the unique optimal weighted flag. Even when $K$ is imperfect (so squaring is not surjective on $K$), normalizing each pivot coordinate to $1$ and minimizing support size inside each Frobenius-stable sublevel forces every coordinate of the chosen basis vector to satisfy $\alpha^2 = \alpha$, hence $\alpha \in \Ft$ (\lean{Adapted.descent}). Consequently, the optimum $L_2^*$ is attained by bases defined over $\Ft$ (\lean{Descent.common\_minimum}). Evaluating on indicator weights of~\eqref{eq:tangent-costs} gives
+\[
+L_2^* \le 2(n_1 - t) + s + s = 2\,\rho_{\mathrm{tup}}(T).
+\]
+
+\paragraph{3. Asymmetric $(2, 1, 1)$ threshold rounding and marginal sharpness (\lean{Asymmetric}).}
+Given a feasible $\Ft$-basis weighted flag $(p, q, r)$ with $L_2(p, q, r) \le 2\,\rho_{\mathrm{tup}}(T)$, consider the continuous threshold distribution $(2/5 - 2u,\; j/5 + u,\; (3 - j)/5 + u)$ for uniform $u \in [0, 1/5]$ and $j \in \{0, 1, 2, 3\}$: the three thresholds sum to $1$, so keeping axes strictly below threshold kills every live triple, and the marginals are uniform on $[0, 2/5]$, $[0, 4/5]$, $[0, 4/5]$, yielding expected binary vanishing-box cost
+\[
+\frac{5}{2} \sum p_i + \frac{5}{4} \sum q_j + \frac{5}{4} \sum r_k = \frac{5}{4} L_2(p, q, r) \le \frac{5}{2}\,\rho_{\mathrm{tup}}(T).
+\]
+In Lean~4 (\lean{Asymmetric.round}, \lean{Asymmetric.binary}), we eliminate continuous integration via a discrete $4d$-point grid with $d = 2n_1 + n_2 + n_3 + 1$, rounding weights up by $5d$ and taking thresholds $(3\lfloor \mathrm{left}(u)/2 \rfloor,\; 3u,\; 3\,\mathrm{right}(u))$ of sum strictly below $3(5d)$, which gives $4d b' \le 5d(2(n_1 - t) + 2s) + (2n_1 + n_2 + n_3) < d(10\rho_{\mathrm{tup}}(T) + 1)$, hence $b' \le \lfloor \frac{5}{2} \rho_{\mathrm{tup}}(T) \rfloor$. Combining with Theorem~\ref{thm:tuple-eq-gr} proves Theorem~\ref{thm:main3}.
+
+\begin{proposition}[Marginal-threshold sharpness]
+\label{prop:marginal-sharp}
+Let $(T_1, T_2, T_3)$ be any random threshold triple in $[0, 1]^3$ with $T_1 + T_2 + T_3 \le 1$ almost surely, such that for all $x \in [0, 1]$, $\Pr[T_1 \le x] \le \alpha x$, $\Pr[T_2 \le x] \le \beta x$, and $\Pr[T_3 \le x] \le \gamma x$ ($\alpha, \beta, \gamma \ge 1$). If $\alpha c + (\beta + \gamma) s \le D(c + s)$ for all $c, s \ge 0$, then $D \ge 5/2$.
+\end{proposition}
+
+\begin{proof}
+Because $\Pr[T_1 > x] \ge \max(0, 1 - \alpha x)$, integrating over $x \in [0, 1]$ yields $\E[T_1] \ge \int_0^{1/\alpha} (1 - \alpha x)\,dx = \frac{1}{2\alpha}$, and similarly $\E[T_2] \ge \frac{1}{2\beta}$, $\E[T_3] \ge \frac{1}{2\gamma}$. Since $T_1 + T_2 + T_3 \le 1$,
+\[
+1 \ge \E[T_1 + T_2 + T_3] \ge \frac{1}{2\alpha} + \frac{1}{2\beta} + \frac{1}{2\gamma}.
+\]
+The hypothesis forces $\alpha \le D$ and $\beta + \gamma \le D$. By Cauchy--Schwarz, $\frac{1}{\beta} + \frac{1}{\gamma} \ge \frac{4}{\beta + \gamma} \ge \frac{4}{D}$, so $1 \ge \frac{1}{2D} + \frac{2}{D} = \frac{5}{2D}$, giving $D \ge 5/2$.
+\end{proof}
+
+% ==============================================================================
+\section{Mechanized Lean~4 Formalization, Provenance, and Empirical Verification}
+\label{sec:verification}
+
+To maximize referee confidence and eliminate subtle characteristic-$2$ sign or edge-case errors, we extracted a self-contained standalone repository (\lean{binary\_tensor\_fpt}) pairing a Lean~4 formalization (\lean{BinaryTensorFPT}) with a zero-dependency pure Python standard-library reference implementation (\lean{binary\_tensor\_fpt}).
+
+\subsection{Lean~4 Formalization and Live Axiom Audit}
+
+The Lean~4 library \lean{BinaryTensorFPT} compiles on \lean{leanprover/lean4:v4.35.0} and Mathlib \lean{v4.35.0} across 19 modules totaling 3,651 lines (plus a 19-line root importer and the 200-line referee audit file \lean{Verify.lean}), with zero \lean{sorry}, zero \lean{admit}, zero \lean{native\_decide}, zero custom axioms, and zero compiler warnings.
+
+Running \lean{lake env lean Verify.lean} performs three independent checks:
+\begin{enumerate}[leftmargin=2em]
+\item Type-checks all 27 headline theorems across the three main results.
+\item Constructs an explicit non-degenerate $2 \times 2 \times 2$ unit tensor \lean{unitForm2} ($x_0 y_0 z_0 + x_1 y_1 z_1$), proves \lean{Feasible unitForm2} $\top\ \top\ \top\ 2$ and $\neg\,$\lean{Feasible unitForm2} $\top\ \top\ \top\ 1$ to rule out vacuous hypotheses, and instantiates \lean{QuotientRoute.binary\_exists} and \lean{Asymmetric.comparison} directly on it.
+\item Executes \lean{\#print axioms} on all 31 audited declarations; every single declaration depends strictly on the three standard Lean axioms \lean{[propext, Classical.choice, Quot.sound]}.
+\end{enumerate}
+
+Table~\ref{tab:provenance} records the exact boundary between statements kernel-checked in Lean~4 and arguments proved on paper in Sections~\ref{sec:prelim}--\ref{sec:comparison}.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact verification provenance separating Lean~4 kernel-checked theorems (\lean{BinaryTensorFPT.*}) from written proofs in this manuscript and reference Python routines (\lean{binary\_tensor\_fpt}).}
+\label{tab:provenance}
+\smallskip
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\renewcommand{\lean}[1]{\texttt{\scriptsize #1}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}p{0.30\textwidth} >{\raggedright\arraybackslash}p{0.26\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth}@{}}
+\toprule
+\textbf{Result} & \textbf{Kernel-Checked in Lean~4} & \textbf{Written Proof (This Paper)} & \textbf{Python Reference} \\
+\midrule
+\textbf{Main Theorem~\ref{thm:main1}} (Deterministic FPT 2-approx for $\SR_{\Ft} \le b$) &
+\lean{RankQuotient.\{preserve, retained\_generated, dimension, child, restore\}}; \lean{ShiftSampler.\{translated\_hit, useful\}}; \lean{BinarySampler.curve\_bias}; \lean{DirectionSource.\{bias, size, source\}}; \lean{ShiftRoutes.\{complete, sound, binary\}}; \lean{QuotientRoute.\{binary, binary\_exists, direction\_card\_bound\}}. &
+Section~\ref{sec:slice-fpt}: greedy basis-exchange cost (Lemma~\ref{lem:basis-exchange}), Rabin irreducibility cost (Lemma~\ref{lem:eps-bias}), geometric budget decay $\sum B_i \le 32b$, and $2^{\frac{70}{3}b + O(\log^2 b)} + 2^{O(b)} N^{O(1)}$ DFS bit-operation bound. &
+\lean{binary\_box}, \lean{check\_box} \\
+\addlinespace
+\textbf{Randomized $2^{-9b}$ companion \& profile lower bound} &
+\lean{BinaryBox.\{rank\_pair, rectangle, many, profile\}}; \lean{KernelSearch.\{success, sound\}}; \lean{TrialBounds.\{ordinary\_le, amplify, ordinary\_miss\}}. &
+Section~\ref{sec:slice-fpt}: correspondence of \lean{KernelSearch.prob} with randomized trials and $O(b N^{O(1)})$ bit work per trial. &
+\lean{binary\_box(..., rng=...)}, \lean{rank\_profiles}, \lean{profile\_bound} \\
+\addlinespace
+\textbf{Main Theorem~\ref{thm:main2}} (Deterministic FPT exact $\GR(T)$) &
+\lean{Cubes.\{hits, avoid, choose, three\}} (Vandermonde avoidance); \lean{Cubes.\{trace\_witness, separator, loss\}} (denominator-clearing trace and paired zero-divisor separator); \lean{Cubes.array\_size} ($\le 2^{3j}$ columns). &
+Section~\ref{sec:cubes}: B\'ezout $2^{j-1}$ components (Lemma~\ref{lem:bezout}), 3-slot greedy extension (Prop.~\ref{prop:cube-extend}), full nonreduced char-$2$ degree bound $R = \sum(d_i - 1)$ (Thm.~\ref{thm:zd-degree}), Koszul test (Cor.~\ref{cor:koszul-test}), quadratic tower complexity (Lemma~\ref{lem:tower}). &
+\lean{exact\_geometric\_rank}, \lean{exact\_geometric\_at\_least}, \lean{nested\_cube\_witness} \\
+\addlinespace
+\textbf{Supporting Theorem~\ref{thm:main3}} ($\GR \le \SR_{\Ft} \le \lfloor \frac{5}{2} \GR \rfloor$) &
+\lean{Geometric.\{differentiate, tangent\}}; \lean{Adapted.\{simultaneous, descent\}}; \lean{Descent.\{minimum, unique, common\_minimum\}}; \lean{BoxDescent.binary\_box}; \lean{Generic.\{dimension, tangent\_box, attainment\}}; \lean{Tuple.comparison}; \lean{Asymmetric.comparison}. &
+Section~\ref{sec:prelim} (Prop.~\ref{prop:box-sr}: box $\iff$ slice rank) and Section~\ref{sec:comparison} (Thm.~\ref{thm:tuple-eq-gr}: $\rho_{\mathrm{tup}}(T) = \GR(T)$ via minor ideals and Hilbert-function / faithful-flatness invariance; Prop.~\ref{prop:marginal-sharp}: $D \ge 5/2$). &
+Cross-checked in \lean{tests/verify\_paper4a.py} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Pure-Stdlib Python Reference Implementation and Benchmarks}
+
+The reference package \lean{src/binary\_tensor\_fpt/} (six modules totaling 1{,}005 lines, zero external dependencies) implements the algorithms of Theorems~\ref{thm:main1} and~\ref{thm:main2} cleanly without heuristic shortcuts: \lean{exact\_geometric\_rank} calls solely \lean{cubes.full\_frame} and \lean{extension.working\_field}, and \lean{binary\_box} implements the active-quotient reduction and Vandermonde-dual deterministic search alongside the optional randomized mode.
+
+The self-contained verification script \lean{tests/verify\_paper4a.py} runs in under $10$ seconds on standard Python~3 and confirms the following checks:
+\begin{enumerate}[leftmargin=2em]
+\item \emph{Complete small-dimension audit ($12{,}544$ tensors):} Across all $12{,}544$ binary tables of shapes $(2, 2, 2)$, $(2, 2, 3)$, $(2, 3, 2)$, and $(3, 2, 2)$ plus empty-slot edge cases, \lean{exact\_geometric\_rank} matches an independent Buchberger-criterion ideal-height oracle on every table, $\GR(T) \le \SR_{\Ft}(T) \le \lfloor \frac{5}{2} \GR(T) \rfloor$ holds everywhere, deterministic \lean{binary\_box} always returns a verified vanishing box of cost at most $2\,\SR_{\Ft}(T)$, and \lean{profile\_bound} is always at most $\SR_{\Ft}(T)$.
+\item \emph{Canonical, nonreduced, and sharp obstruction tensors:} Exact agreement on $2 \times 2$ matrix multiplication ($\GR = 3$, $\SR_{\Ft} = 4$), the $3$-dimensional alternating volume tensor ($\GR = 2$, $\SR_{\Ft} = 3$), a nonbinary-continuation tensor requiring $\F_4$ at step $3$, nonreduced prefixes, all sharp degree-$(j+1)$ cubes from Proposition~\ref{prop:sharp-cube} through side $5$, and $54$ random $3\times 3\times 3$, $3\times 4\times 4$, and $4\times 4\times 4$ tensors under invertible $\GL_n(\Ft)$ basis changes and dual frames.
+\item \emph{Medium planted tensors and larger benchmarks:} Verified deterministic and randomized extraction across $24$ rectangular planted instances of dimensions up to $24 \times 24 \times 26$ under invertible and dual frames, plus two larger square benchmarks tested across four coordinate frames each (standard, random invertible, dual, and full-slice):
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Side-$60$ planted tensor ($h = 6$, seed $400$):} Both deterministic and randomized \lean{binary\_box} recover the exact hidden vanishing box of codimensions $(6, 6, 6)$ ($\SR_{\Ft} = 18$) in all four frames, and adaptive contraction probes certify \lean{profile\_bound} $= 18$.
+\item \emph{Side-$28$ dense random tensor (seed $71$):} Deterministic \lean{binary\_box} returns a box of cost $28$, and probing the first $10$ axes in each slot (Table~\ref{tab:side28}) yields \lean{profile\_bound} $= 28$, certifying exact binary slice rank $\SR_{\Ft} = 28$ in all four frames.
+\end{itemize}
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Contraction-rank histograms on $2^{10} = 1{,}024$ probes per slot for the side-$28$ dense binary tensor (seed $71$). For every $0 \le a \le 10$, $\max\{3a, a + R_i(2^{10-a})\} \ge 28$ across all three slots, certifying $\SR_{\Ft} = 28$ via Proposition~\ref{prop:profile-lb}.}
+\label{tab:side28}
+\smallskip
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Slot} & \textbf{Rank $0$} & \textbf{Rank $25$} & \textbf{Rank $26$} & \textbf{Rank $27$} & \textbf{Rank $28$} \\
+\midrule
+First  & 1 & 9 & 144 & 588 & 282 \\
+Second & 1 & 8 & 127 & 611 & 277 \\
+Third  & 1 & 7 & 141 & 573 & 302 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+% ==============================================================================
+\section{Open Problems}
+\label{sec:open}
+
+Several natural algorithmic and structural questions remain open:
+\begin{enumerate}[leftmargin=2em]
+\item \emph{Sharpening deterministic FPT exponents and exact binary slice rank.} Can the deterministic $2^{\frac{70}{3} b + O(\log^2 b)} N^{O(1)}$ bound of Theorem~\ref{thm:main1} be improved to match or beat the $2^{9b} N^{O(1)}$ randomized companion, or even to compute $\SR_{\Ft}(T)$ \emph{exactly} (rather than within factor $2$) in $2^{O(b)} N^{O(1)}$ time? Note that Lemma~\ref{lem:quotient} already compresses the ambient dimension to $K(b) = O(b^3)$, which immediately implies exact $\SR_{\Ft}(T)$ is decidable in $2^{O(b^4)} N^{O(1)}$ time by enumerating all $b$-codimension subspaces of $A, B, C$; closing the gap from $2^{O(b^4)}$ to $2^{O(b)}$ for exact binary slice rank remains open.
+\item \emph{Polynomial-time approximation versus hardness over $\Ft$.} Nunley~\cite{Nunley2026} recently established a polynomial-time $d/2$-approximation alongside Unique-Games hardness for slice rank over $\Q$ and $\C$. Does binary slice rank $\SR_{\Ft}(T)$ or geometric rank $\GR(T)$ over $\Ft$ admit a polynomial-time constant-factor approximation, or is constant-factor approximation NP-hard or UG-hard over $\Ft$?
+\item \emph{Higher-order tensors ($k \ge 4$) and general finite fields $\Fq$.} Both the rank-pair mean rectangle bound (Lemma~\ref{lem:mean-rect}) and the regular bilinear Koszul test (Corollary~\ref{cor:koszul-test}) exploit the bilinearity of $1$-slot contractions of $3$-tensors. Extending deterministic $2^{O(b)} N^{O(1)}$ constructive slice-rank approximation and $2^{O(g)} N^{O(1)}$ exact geometric-rank decision to $k$-tensors for $k \ge 4$, or to arbitrary finite fields $\Fq$ with $q^{O(b)} N^{O(1)}$ dependence, is a compelling direction for future work.
+\end{enumerate}
+
+% ==============================================================================
+\begin{thebibliography}{99}
+
+\bibitem{AGHP1992}
+N.~Alon, O.~Goldreich, J.~H{\aa}stad, and R.~Peralta,
+\emph{Simple constructions of almost $k$-wise independent random variables},
+Random Structures \& Algorithms \textbf{3} (1992), no.~3, 289--304.
+
+\bibitem{AtiyahMacdonald}
+M.~F.~Atiyah and I.~G.~Macdonald,
+\emph{Introduction to Commutative Algebra},
+Addison--Wesley, Reading, MA, 1969.
+
+\bibitem{BCCGNU2017}
+J.~Blasiak, T.~Church, H.~Cohn, J.~A.~Grochow, E.~Naslund, W.~F.~Sawin, and C.~Umans,
+\emph{On cap sets and the group-theoretic approach to matrix multiplication},
+Discrete Analysis 2017:3, 27~pp.
+
+\bibitem{CM2022}
+A.~Cohen and G.~Moshkovitz,
+\emph{Structure vs.\ randomness for bilinear maps},
+Discrete Analysis 2022:12, 23~pp. (arXiv:2102.08529).
+
+\bibitem{Eisenbud1995}
+D.~Eisenbud,
+\emph{Commutative Algebra with a View Toward Algebraic Geometry},
+Graduate Texts in Mathematics, vol.~150, Springer, New York, 1995.
+
+\bibitem{Fulton1998}
+W.~Fulton,
+\emph{Intersection Theory}, 2nd ed.,
+Springer, Berlin, 1998.
+
+\bibitem{KMZ2023}
+S.~Kopparty, G.~Moshkovitz, and J.~Zuiddam,
+\emph{Geometric rank of tensors and subrank of matrix multiplication},
+Discrete Analysis 2023:1, 25~pp. (arXiv:2002.09472).
+
+\bibitem{Lampert2025}
+A.~Lampert,
+\emph{An algebraic-geometric proof of the partition vs.\ analytic rank relation},
+Discrete Analysis 2025 (arXiv:2404.19704).
+
+\bibitem{MacLane1939}
+S.~Mac~Lane,
+\emph{Modular fields, I.\ Separating transcendence bases},
+Duke Mathematical Journal \textbf{5} (1939), no.~2, 372--393.
+
+\bibitem{Matsumura1986}
+H.~Matsumura,
+\emph{Commutative Ring Theory},
+Cambridge Studies in Advanced Mathematics, vol.~8, Cambridge University Press, 1986.
+
+\bibitem{NN1993}
+J.~Naor and M.~Naor,
+\emph{Small-bias probability spaces: efficient constructions and applications},
+SIAM Journal on Computing \textbf{22} (1993), no.~4, 838--856.
+
+\bibitem{Nunley2026}
+M.~Nunley,
+\emph{Approximating slice rank and geometric rank of tensors},
+Hexagon:2612.04434 (December 2026).
+
+\bibitem{Rabin1980}
+M.~O.~Rabin,
+\emph{Probabilistic algorithms in finite fields},
+SIAM Journal on Computing \textbf{9} (1980), no.~2, 273--280.
+
+\bibitem{Tao2016}
+T.~Tao,
+\emph{A symmetric formulation of the Croot--Lev--Pach--Ellenberg--Gijswijt capset bound},
+blog post, May 2016.
+
+\bibitem{Tomar2026a}
+A.~Tomar,
+\emph{Comparing slice rank and geometric rank over perfect fields},
+arXiv:2612.07478 (December 2026).
+
+\bibitem{Tomar2026b}
+A.~Tomar,
+\emph{Slice rank and geometric rank over perfect fields},
+arXiv:2612.07817 (December 2026).
+
+\end{thebibliography}
+
+\end{document}
