@@ -21,28 +21,35 @@ this repository.
 - **A. Cohen and G. Moshkovitz (2022),** *Structure vs. randomness for bilinear maps*,
   Discrete Analysis 2022:12, 21 pp. (arXiv:2102.04657).
   Connects contraction-rank / analytic-rank distributions of bilinear and trilinear maps over
-  finite fields (including $`\mathbb{F}_2`$) to slice and geometric rank.
+  finite fields (including $`\mathbb{F}_2`$) to slice and geometric rank, and introduces the
+  tangent-space vanishing cover used in Section 5.2.
 - **A. Lampert (2025),** *Slice rank and analytic rank for trilinear forms*,
   Discrete Analysis 2025:25, 6 pp. (arXiv:2404.19704).
   Gives an elementary proof of the linear upper bound on slice rank in terms of analytic rank
   for trilinear forms over finite fields.
 - **T. S. Tomar (December 2026),** *Analytic, geometric, and slice rank of 3-tensors:
   realisable oscillation patterns, cyclic-arc simplex tensors, and weighted $`G`$-stable rank
-  rounding*, aiXiv:2612.07478 / Hexagon:2612.04554; and *Higher-order slice-rank stability,
+  rounding*, aiXiv:2612.07478 / Hexagon:2612.04554 (with Lean 4 formalization
+  `doi:10.5281/zenodo.25457793`); and *Higher-order slice-rank stability,
   weighted $`G`$-stable rank rounding, non-commutative rank, and complete classification of
   geometric rank $`\le 3`$ tensors*, aiXiv:2612.07817 / Hexagon:2612.04849.
   Proves $`\mathrm{SR}_{\mathbb{F}}(T) \le \lfloor \frac{5}{2} \mathrm{GR}(T) \rfloor`$ over
-  every perfect field $`\mathbb{F}`$ (including $`\mathbb{F}_2`$). Our `BinaryTensorFPT.Asymmetric`
-  and `BinaryTensorFPT.Descent` modules give an independent, elementary, GIT-free Lean 4 proof
-  over $`\mathbb{F}_2`$ via generating-tuple derivations, uniquely minimizing weighted flags with
-  Frobenius descent, and asymmetric $`(2, 1, 1)`$ threshold rounding.
+  every perfect field $`\mathbb{F}`$ (including $`\mathbb{F}_2`$) via
+  $`((k+1)/k)\,\mathrm{rk}_{G,\mathbb{F}}^{(k/2, 1, 1)}`$ at $`k = 4`$ on the Cohen–Moshkovitz
+  tangent cover. Our `BinaryTensorFPT.Asymmetric` and `BinaryTensorFPT.Descent` modules provide a
+  self-contained, elementary, GIT-free Lean 4 mechanization over $`\mathbb{F}_2`$ via
+  generating-tuple derivations, direct Frobenius descent on uniquely minimizing weighted flags
+  (without invoking GIT or Derksen's $`G`$-stable rank), and asymmetric $`(2, 1, 1)`$ threshold
+  rounding.
 - **J. Nunley (December 2026),** *Approximating slice rank with certificates and matching
   Unique Games hardness*, Hexagon:2612.04434.
   Establishes a deterministic polynomial-time $`d/2`$-approximation with checkable lower-bound
-  certificates for rational $`d`$-tensors (valid even over $`\mathbb{C}`$) alongside matching
-  Unique-Games hardness, complementing our deterministic $`2^{O(b)} N^{O(1)}`$ constructive
-  2-approximation for $`\mathrm{SR}_{\mathbb{F}_2}(T) \le b`$ and deterministic $`2^{O(g)} N^{O(1)}`$
-  exact computation of $`\mathrm{GR}(T)`$ over $`\mathbb{F}_2`$.
+  certificates for rational $`d`$-tensors (valid even over $`\mathbb{C}`$), matching
+  Unique-Games hardness, and unconditional NP-hardness of approximating slice rank below factor
+  $`7/6`$ for fixed order $`d \ge 3`$, complementing our deterministic
+  $`2^{10b + O(\log^2(b+2))} + 2^{O(b)} N^{O(1)}`$ constructive 2-approximation for
+  $`\mathrm{SR}_{\mathbb{F}_2}(T) \le b`$ and deterministic $`2^{O(g)} N^{O(1)}`$ exact
+  computation of $`\mathrm{GR}(T)`$ over $`\mathbb{F}_2`$.
 
 ## 2. Small-Bias Sampling and Finite-Field Construction
 

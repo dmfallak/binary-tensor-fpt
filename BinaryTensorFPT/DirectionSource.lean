@@ -60,11 +60,11 @@ private theorem zero_on {T : Form E F G} {X : Plane E} {P : Plane F} {Q : Plane 
   exact (mem_rad.mp (show y ∈ rad (T x) P Q by rwa [e])).2 z hz
 
 /-- The concrete finite field and its binary dual form a valid direction source
-for any `m ≥ 2`, including at budget `b ≤ 32`. -/
-theorem source (T : Form E F G) (m : ℕ) (enough : 2 ≤ m) : Source T (directions m) m := by
+for any `m ≥ 3`, including at budget `b ≤ 12`. -/
+theorem source (T : Form E F G) (m : ℕ) (enough : 3 ≤ m) : Source T (directions m) m := by
   intro D P Q b pos
   let a := b / m
-  have small : 2 * a ≤ b := (Nat.mul_le_mul_right a enough).trans (Nat.mul_div_le b m)
+  have small : 3 * a ≤ b := (Nat.mul_le_mul_right a enough).trans (Nat.mul_div_le b m)
   let _ : Finite E := Module.finite_of_finite F2
   let _ : Finite F := Module.finite_of_finite F2
   let _ : Fintype E := Fintype.ofFinite _
@@ -74,7 +74,7 @@ theorem source (T : Form E F G) (m : ℕ) (enough : 2 ≤ m) : Source T (directi
   let _ : Fintype (Dual F2 (FieldAt D b a)) := Fintype.ofFinite _
   have h := bias D b a
   have inside : ∀ i, vectors D b a i ∈ D := sample_mem _
-  by_cases big : 32 < b
+  by_cases big : 12 < b
   · exact from_bias big small h inside (fun i => Or.inl ⟨i, rfl⟩)
   by_cases early : Early T D P Q b
   · exact Or.inl early
@@ -95,8 +95,8 @@ theorem binary {T : Form E F G} {D : Plane E} {P : Plane F} {Q : Plane G} {b : �
     (h : Feasible T D P Q b) :
     route T (directions 3) (directions 3) (directions 3) b b D P Q ∧
     Feasible T D P Q (2 * b) := by
-  have path := complete (source T 3 (by decide)) (source _ _ (by decide : 2 ≤ 3))
-    (source _ _ (by decide : 2 ≤ 3)) b le_rfl h
+  have path := complete (source T 3 (by decide)) (source _ _ (by decide : 3 ≤ 3))
+    (source _ _ (by decide : 3 ≤ 3)) b le_rfl h
   exact ⟨path, sound path⟩
 
 end

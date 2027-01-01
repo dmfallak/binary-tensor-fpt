@@ -173,15 +173,15 @@ theorem translated_hit {w : E} {m a : ℕ} (sub : X ≤ D) (cost : price D X ≤
     simp [f,weightOn,indicator,same,t]
   exact l.trans ((shifted (by positivity) h inside T X P Q (sub hw)).trans (add_le_add_left u _))
 
-def ridge (b : ℕ) := (b-1)/32
+def ridge (b : ℕ) := (b-1)/12
 
 variable [FiniteDimensional F2 G]
 
 omit [Fintype F] [FiniteDimensional F2 E] in
 /-- Above the preceding budget, every first subspace of price at most
-half the budget contains a contraction large enough for translation. -/
+a third of the budget contains a contraction large enough for translation. -/
 theorem large_on {b : ℕ} (pos : 0 < b) (live : ¬Feasible T D P Q (b-1))
-    (sub : X ≤ D) (small : 2*price D X ≤ b) :
+    (sub : X ≤ D) (small : 3*price D X ≤ b) :
     ∃ w ∈ X, 2 * ridge b < rk (T w) P Q := by
   by_contra! low
   obtain ⟨Y,y,Z,z,van,le⟩ := rectangle (T.comp X.subtype) P Q
@@ -197,7 +197,7 @@ theorem large_on {b : ℕ} (pos : 0 < b) (live : ¬Feasible T D P Q (b-1))
 
 theorem useful {a b : ℕ} (pos : 0 < b) (live : ¬Feasible T D P Q (b-1))
     (h : Bias D v (1/2^(a+ridge b+6))) (inside : ∀ i, v i ∈ D)
-    (sub : X ≤ D) (cost : price D X ≤ a) (small : 2*a ≤ b) :
+    (sub : X ≤ D) (cost : price D X ≤ a) (small : 3*a ≤ b) :
     ∃ i, v i ∈ X ∧ ridge b < rk (T (v i)) P Q := by
   obtain ⟨w,hw,big⟩ := large_on pos live sub (by omega)
   exact translated_hit sub cost hw big h inside

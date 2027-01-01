@@ -13,7 +13,10 @@ def nested_cube_witness(table, last: int, threshold: int, *, width: int | None =
         return ([], [], []), working_field(1)
     if min(e, f, last) < threshold:
         return None
-    bound = max(e, f, last) << (threshold - 1)
+    bound = max(
+        1,
+        max((d - j) << (j - 1) for d in (e, f, last) for j in range(1, threshold + 1)),
+    )
     field = working_field(bound)
     frame = full_frame(table, last, threshold, field)
     if frame is None:

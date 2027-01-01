@@ -17,26 +17,44 @@ open Module BinaryTensorFPT BinaryTensorFPT.BinaryBox
 
 section HeadlineChecks
 
--- Main Theorem 1: Deterministic FPT active quotient + binary direction search
+-- Main Theorem 1: Deterministic FPT active quotient + binary direction search (1/12 ridge)
+#check @RankQuotient.preserve
+#check @RankQuotient.retained_generated
+#check @RankQuotient.dimension
+#check @RankQuotient.child
+#check @RankQuotient.restore
+#check @BinaryBox.curve_bias
+#check @BinaryBox.translated_hit
+#check @BinaryBox.useful
+#check @ShiftRoutes.bias
+#check @ShiftRoutes.size
+#check @ShiftRoutes.source
+#check @ShiftRoutes.short
+#check @ShiftRoutes.complete
+#check @ShiftRoutes.sound
+#check @ShiftRoutes.binary
+#check @QuotientRoute.splitting_exists
+#check @QuotientRoute.radical_exists
 #check @QuotientRoute.binary
 #check @QuotientRoute.binary_exists
 #check @QuotientRoute.direction_card_bound
-#check @QuotientRoute.splitting_exists
-#check @QuotientRoute.radical_exists
-#check @ShiftRoutes.binary
-#check @ShiftRoutes.sound
-#check @RankQuotient.dimension
-#check @RankQuotient.restore
 
 -- Randomized 2^(-9b) companion, independent repetition, and contraction-profile lower bound
+#check @BinaryBox.rank_pair
+#check @BinaryBox.rectangle
+#check @BinaryBox.many
+#check @BinaryBox.profile
+#check @BinaryBox.chance
 #check @BinaryBox.success
 #check @BinaryBox.sound
-#check @BinaryBox.profile
+#check @TrialBounds.ordinary_le
+#check @TrialBounds.amplify
 #check @TrialBounds.ordinary_miss
 
--- Main Theorem 2: Exact geometric rank via nested cubes (algebraic helpers)
+-- Main Theorem 2: Exact geometric rank via nested cubes (Vandermonde & trace helpers)
 #check @Cubes.hits
 #check @Cubes.avoid
+#check @Cubes.choose
 #check @Cubes.three
 #check @Cubes.trace_witness
 #check @Cubes.separator
@@ -45,12 +63,20 @@ section HeadlineChecks
 #check @Cubes.log_bound
 
 -- Supporting Theorem 3: Elementary GIT-free GR <= SR_{F2} <= floor(5/2 * GR)
-#check @Tuple.comparison
-#check @Asymmetric.comparison
+#check @Geometric.differentiate
+#check @Geometric.tangent
+#check @Adapted.simultaneous
+#check @Adapted.fixed_pivot
+#check @Adapted.descent
+#check @Descent.minimum
+#check @Descent.unique
+#check @Descent.common_minimum
 #check @BoxDescent.binary_box
 #check @Tuple.dimension
 #check @Tuple.tangent_box
 #check @Tuple.attainment
+#check @Tuple.comparison
+#check @Asymmetric.comparison
 
 end HeadlineChecks
 
@@ -165,33 +191,59 @@ end Witness
 
 /-! ## 3. Live Axiom Audit -/
 
+#print axioms BinaryTensorFPT.RankQuotient.preserve
+#print axioms BinaryTensorFPT.RankQuotient.retained_generated
+#print axioms BinaryTensorFPT.RankQuotient.dimension
+#print axioms BinaryTensorFPT.RankQuotient.child
+#print axioms BinaryTensorFPT.RankQuotient.restore
+#print axioms BinaryTensorFPT.BinaryBox.curve_bias
+#print axioms BinaryTensorFPT.BinaryBox.translated_hit
+#print axioms BinaryTensorFPT.BinaryBox.useful
+#print axioms BinaryTensorFPT.ShiftRoutes.bias
+#print axioms BinaryTensorFPT.ShiftRoutes.size
+#print axioms BinaryTensorFPT.ShiftRoutes.source
+#print axioms BinaryTensorFPT.ShiftRoutes.short
+#print axioms BinaryTensorFPT.ShiftRoutes.complete
+#print axioms BinaryTensorFPT.ShiftRoutes.sound
+#print axioms BinaryTensorFPT.ShiftRoutes.binary
+#print axioms BinaryTensorFPT.QuotientRoute.splitting_exists
+#print axioms BinaryTensorFPT.QuotientRoute.radical_exists
 #print axioms BinaryTensorFPT.QuotientRoute.binary
 #print axioms BinaryTensorFPT.QuotientRoute.binary_exists
 #print axioms BinaryTensorFPT.QuotientRoute.direction_card_bound
-#print axioms BinaryTensorFPT.QuotientRoute.splitting_exists
-#print axioms BinaryTensorFPT.QuotientRoute.radical_exists
-#print axioms BinaryTensorFPT.ShiftRoutes.binary
-#print axioms BinaryTensorFPT.ShiftRoutes.sound
-#print axioms BinaryTensorFPT.RankQuotient.dimension
-#print axioms BinaryTensorFPT.RankQuotient.restore
+#print axioms BinaryTensorFPT.BinaryBox.rank_pair
+#print axioms BinaryTensorFPT.BinaryBox.rectangle
+#print axioms BinaryTensorFPT.BinaryBox.many
+#print axioms BinaryTensorFPT.BinaryBox.profile
+#print axioms BinaryTensorFPT.BinaryBox.chance
 #print axioms BinaryTensorFPT.BinaryBox.success
 #print axioms BinaryTensorFPT.BinaryBox.sound
-#print axioms BinaryTensorFPT.BinaryBox.profile
+#print axioms BinaryTensorFPT.TrialBounds.ordinary_le
+#print axioms BinaryTensorFPT.TrialBounds.amplify
 #print axioms BinaryTensorFPT.TrialBounds.ordinary_miss
 #print axioms BinaryTensorFPT.Cubes.hits
 #print axioms BinaryTensorFPT.Cubes.avoid
+#print axioms BinaryTensorFPT.Cubes.choose
 #print axioms BinaryTensorFPT.Cubes.three
 #print axioms BinaryTensorFPT.Cubes.trace_witness
 #print axioms BinaryTensorFPT.Cubes.separator
 #print axioms BinaryTensorFPT.Cubes.loss
 #print axioms BinaryTensorFPT.Cubes.array_size
 #print axioms BinaryTensorFPT.Cubes.log_bound
-#print axioms BinaryTensorFPT.Tuple.comparison
-#print axioms BinaryTensorFPT.Asymmetric.comparison
+#print axioms BinaryTensorFPT.Geometric.differentiate
+#print axioms BinaryTensorFPT.Geometric.tangent
+#print axioms BinaryTensorFPT.Adapted.simultaneous
+#print axioms BinaryTensorFPT.Adapted.fixed_pivot
+#print axioms BinaryTensorFPT.Adapted.descent
+#print axioms BinaryTensorFPT.Descent.minimum
+#print axioms BinaryTensorFPT.Descent.unique
+#print axioms BinaryTensorFPT.Descent.common_minimum
 #print axioms BinaryTensorFPT.BoxDescent.binary_box
 #print axioms BinaryTensorFPT.Tuple.dimension
 #print axioms BinaryTensorFPT.Tuple.tangent_box
 #print axioms BinaryTensorFPT.Tuple.attainment
+#print axioms BinaryTensorFPT.Tuple.comparison
+#print axioms BinaryTensorFPT.Asymmetric.comparison
 #print axioms BinaryTensorFPTAudit.unitForm2_feasible_two
 #print axioms BinaryTensorFPTAudit.unitForm2_not_feasible_one
 #print axioms BinaryTensorFPTAudit.unitForm2_quotient_route_witness

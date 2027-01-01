@@ -278,7 +278,7 @@ def _quotient(root):
 
 def _probes(pencils, b, a):
     """Interleave orientations so a long list cannot delay the others."""
-    m = (b - 1) // 32
+    m = (b - 1) // 12
     streams = [
         chain(units(0, len(p)), _directions(len(p), a + m, support_only=True))
         for p in pencils
@@ -290,12 +290,12 @@ def _probes(pencils, b, a):
 
 
 def _branches(node):
-    """Each genuine branch pays at least ceil(b / 32) from the remaining budget."""
+    """Each genuine branch pays at least ceil(b / 12) from the remaining budget."""
     b = node.left
     if not b:
         return
     a = b // 3
-    if b > 32:
+    if b > 12:
         for i, x in _probes(node.pencils, b, a):
             yield node.restrict(i, x)
         yield _Node(node.table, node.shape, node.bases, b - 1)

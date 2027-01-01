@@ -16,7 +16,8 @@ Cross-checks (using Python's standard library only):
 """
 from __future__ import annotations
 
-from itertools import combinations, product
+from itertools import combinations, combinations_with_replacement, product
+from math import comb
 from random import Random
 
 from binary_tensor_fpt import (
@@ -28,11 +29,13 @@ from binary_tensor_fpt import (
     profile_bound,
     rank_profiles,
 )
-from binary_tensor_fpt.binary_box import _pencils
+from binary_tensor_fpt.binary_box import _limit, _Node, _pencils, _quotient
 from binary_tensor_fpt.binary_box import _restrict as _restrict_binary
-from binary_tensor_fpt.cubes import _concise, _regular_step, _restrict
+from binary_tensor_fpt.cubes import _binary_rank, _concise, _regular_step, _restrict
+from binary_tensor_fpt.cubes import _codimension as _koszul_dim
 from binary_tensor_fpt.gf2 import (
     _polymod,
+    _small_bias,
     bits,
     combine,
     ev,
@@ -368,10 +371,184 @@ def verify_medium_and_benchmark_extraction():
     print(f"[PASS] {planted} medium planted tensors + side-28 (SR=28) and side-60 (SR=18) benchmarks in 4 frames")
 
 
+def _bidegree_ideal_dim(eqs, nx, ny_vars, p, q):
+    """Exact F_2-dimension of the bidegree-(p, q) part of a bilinear ideal over F_2."""
+    if p < 1 or q < 1:
+        return 0
+    mons_x = {mon: idx for idx, mon in enumerate(combinations_with_replacement(range(nx), p))}
+    mons_y = {mon: idx for idx, mon in enumerate(combinations_with_replacement(range(ny_vars), q))}
+    stride = len(mons_y)
+    rows = []
+    for mx in combinations_with_replacement(range(nx), p - 1):
+        for my in combinations_with_replacement(range(ny_vars), q - 1):
+            for eq in eqs:
+                row = 0
+                for u, v in eq:
+                    ci = mons_x[tuple(sorted(mx + (u,)))]
+                    cj = mons_y[tuple(sorted(my + (v,)))]
+                    row ^= 1 << (ci * stride + cj)
+                rows.append(row)
+    return _binary_rank(rows, 10**9)
+
+
+def _slot1_equations(table):
+    """Extract the first-slot bilinear forms T(e_a, -, -) as lists of (y, z) pairs."""
+    return [[(j, k) for j, val in enumerate(row) for k in bits(val)] for row in table]
+
+
+def _slot3_equations(table, m):
+    """Extract the third-slot bilinear forms T(-, -, e_k) as lists of (x, y) pairs."""
+    eqs = [[] for _ in range(m)]
+    for i, row in enumerate(table):
+        for j, val in enumerate(row):
+            for k in bits(val):
+                eqs[k].append((i, j))
+    return eqs
+
+
+def _homogeneous_annihilator_dim(nvars, generators, f_poly, deg):
+    """Dimension of (0 :_{F_2[z]/I} f)_deg for homogeneous polynomials given as exponent-tuple lists."""
+    mons_d = {m: i for i, m in enumerate(combinations_with_replacement(range(nvars), deg))}
+    deg_f = len(f_poly[0])
+    mons_df = {m: i for i, m in enumerate(combinations_with_replacement(range(nvars), deg + deg_f))}
+
+    def ideal_basis(target_deg, mon_map):
+        rows = []
+        for g in generators:
+            dg = len(g[0])
+            if dg > target_deg:
+                continue
+            for mult in combinations_with_replacement(range(nvars), target_deg - dg):
+                row = 0
+                for term in g:
+                    row ^= 1 << mon_map[tuple(sorted(mult + term))]
+                rows.append(row)
+        return reduced(rows)
+
+    def mod_basis(mask, basis):
+        for b in basis:
+            if mask & (b & -b):
+                mask ^= b
+        return mask
+
+    i_d = ideal_basis(deg, mons_d)
+    i_df = ideal_basis(deg + deg_f, mons_df)
+    pivots_d = {b & -b for b in i_d}
+    coset_mons = [m for m, idx in mons_d.items() if (1 << idx) not in pivots_d]
+    images = []
+    for m in coset_mons:
+        img = 0
+        for term in f_poly:
+            img ^= 1 << mons_df[tuple(sorted(m + term))]
+        images.append(mod_basis(img, i_df))
+    return len(coset_mons) - _binary_rank(images, 10**9)
+
+
+def verify_algebraic_obstructions_and_edge_paths():
+    rng = Random(4201)
+
+    # (a) Active-quotient compression (_quotient) on rectangular tensors with max(n_i) > K(b)
+    q_checked = 0
+    for budget, dims, costs in (
+        (2, (8, 8, 40), (1, 0, 1)),   # K(2) = 26 < 40
+        (2, (8, 8, 80), (0, 1, 1)),   # K(2) = 26 < 80
+        (3, (8, 8, 80), (1, 1, 1)),   # K(3) = 75 < 80
+    ):
+        a, b, c = dims
+        p, q, r = costs
+        assert max(dims) > _limit(budget)
+        t = [[rng.getrandbits(c if i < p or j < q else r) for j in range(b)] for i in range(a)]
+        for axes in zip(*(random_invertible_pair(u, rng) for u in dims), strict=True):
+            v = _restrict_binary(t, c, axes)
+            root = _Node(v, dims, [units(0, d) for d in dims], budget)
+            split = _quotient(root)
+            assert split is not None
+            qnode, _ = split
+            assert max(qnode.shape) <= _limit(budget)
+            det = binary_box(v, c, budget)
+            assert det is not None and check_box(v, c, det)
+            assert sum(map(len, det)) <= 2 * budget
+            q_checked += 1
+
+    # (b) Large-budget (B > 12) deterministic epsilon-biased branch in full-slice frames
+    # (every unit vector has contraction rank d > budget, forcing _small_bias to run)
+    s_sup = list(_small_bias(20, 6, support_only=True))
+    s_full = list(_small_bias(20, 6, support_only=False))
+    assert set(s_sup) == set(s_full) and len(s_sup) <= 1 << 12
+    for d, h, budget in ((48, 5, 15), (72, 11, 33)):
+        t = [[rng.getrandbits(d if i < h or j < h else h) for j in range(d)] for i in range(d)]
+        axes = [_full_slice_frame(ops, d, rng) for ops in _pencils(t, (d, d, d))]
+        v = _restrict_binary(t, d, axes)
+        root = _Node(v, (d, d, d), [units(0, d)] * 3, budget)
+        assert root.end is None and budget > 12
+        assert all(len(independent(op)) == d for p in root.pencils for op in p)
+        det = binary_box(v, d, budget)
+        assert det is not None and check_box(v, d, det) and sum(map(len, det)) <= 2 * budget
+
+    # (c) Theorem 4.4: nonreduced complete intersections over F_2 (annihilator in exact degree R)
+    # Example 1: (x1*y1 + x2*y2, x1*y2) in F_2[x1,x2,y1,y2], R = 2, double component P = (x1, y2)
+    # f = x1 + y2 in P has NO degree-1 annihilator, but DOES have a nonzero degree-2 annihilator.
+    gens1 = [[(0, 2), (1, 3)], [(0, 3)]]
+    f1 = [(0,), (3,)]
+    assert _homogeneous_annihilator_dim(4, gens1, f1, 1) == 0
+    assert _homogeneous_annihilator_dim(4, gens1, f1, 2) >= 1
+    # Example 2: (x1*y1 + x2*y2, x1*y2, x3*y3) in F_2[x1,x2,x3,y1,y2,y3], R = 3, P = (x1, y2, x3)
+    gens2 = [[(0, 3), (1, 4)], [(0, 4)], [(2, 5)]]
+    f2 = [(0,), (4,), (2,)]
+    assert _homogeneous_annihilator_dim(6, gens2, f2, 2) == 0
+    assert _homogeneous_annihilator_dim(6, gens2, f2, 3) >= 1
+
+    # (d) Prop 4.7 Hilbert discrepancy (exact 0 for d <= j, exact 1 at d = j + 1) for j = 3..5
+    # (_mixed puts the j bilinear equations of Prop 4.7 in slot 1.)
+    for j in range(3, 6):
+        for s in range(1, j - 1):
+            eqs = _slot1_equations(_mixed(j, s))
+            for deg in range(2, j + 1):
+                for p in range(1, deg):
+                    q = deg - p
+                    assert _bidegree_ideal_dim(eqs, j, j, p, q) == _koszul_dim(j, p - 1, q - 1)
+            drops = sum(
+                _koszul_dim(j, p - 1, j - p) - _bidegree_ideal_dim(eqs, j, j, p, j + 1 - p)
+                for p in range(1, j + 1)
+            )
+            assert drops == 1
+
+    # (e) Prop 4.8 bounded-degree Hilbert obstruction (h = 1, m = 3, 4; equations in slot 3)
+    for m in (3, 4):
+        n = m + 1
+        t1 = [[0] * n for _ in range(n)]
+        t2 = [[0] * n for _ in range(n)]
+        t2[0][0] = 1
+        for i in range(m):
+            t1[0][1 + i] ^= 1 << i
+            t1[1 + i][0] ^= 1 << i
+            t2[1 + i][1 + i] ^= 1 << i
+        assert exact_geometric_rank(t1, m) == 2
+        assert exact_geometric_rank(t2, m) == m
+        if m == 3:
+            assert _exact_slice_rank(t1) == 2 and _exact_slice_rank(t2) == 3
+        eqs1, eqs2 = _slot3_equations(t1, m), _slot3_equations(t2, m)
+        for deg in (2, 3):
+            for p in range(1, deg):
+                q = deg - p
+                assert _bidegree_ideal_dim(eqs1, n, n, p, q) == _bidegree_ideal_dim(eqs2, n, n, p, q)
+        excess = sum(
+            _bidegree_ideal_dim(eqs2, n, n, p, 4 - p) - _bidegree_ideal_dim(eqs1, n, n, p, 4 - p)
+            for p in range(1, 4)
+        )
+        assert excess == comb(m, 3)
+
+    print(
+        f"[PASS] {q_checked} _quotient compressions, B>12 epsilon-biased paths, "
+        "Thm 4.4 nonreduced annihilators, Prop 4.7 (j=3..5), and Prop 4.8 (m=3,4)"
+    )
+
+
 def main():
     verify_small_exhaustive()
     verify_canonical_and_obstruction_tensors()
     verify_medium_and_benchmark_extraction()
+    verify_algebraic_obstructions_and_edge_paths()
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ def Hit (T : Form E F G) (D : Plane E) (P : Plane F) (Q : Plane G) (b a : ℕ) (
   ∀ X ≤ D, price D X ≤ a → ∃ x ∈ S, x ∈ X ∧ ridge b < rk (T x) P Q
 
 def Ready (T : Form E F G) (D : Plane E) (P : Plane F) (Q : Plane G) (b a : ℕ) (S : Set E) :=
-  Early T D P Q b ∨ (32 < b ∧ Feasible T D P Q (b - 1)) ∨ Hit T D P Q b a S
+  Early T D P Q b ∨ (12 < b ∧ Feasible T D P Q (b - 1)) ∨ Hit T D P Q b a S
 
 def Source (T : Form E F G) (p : Picks E F G) (m : ℕ) :=
   ∀ D P Q b, 0 < b → Ready T D P Q b (b / m) (p D P Q b)
@@ -33,7 +33,7 @@ variable {T : Form E F G} {D X : Plane E} {P Y : Plane F} {Q Z : Plane G} {b a :
 
 /-- The support may omit repeated occurrences of a direction. -/
 theorem from_bias [Fintype E] [Fintype F] {I : Type} [Fintype I] [Nonempty I] {v : I → E}
-    (big : 32 < b) (small : 2 * a ≤ b) (h : Bias D v (1 / 2 ^ (a + ridge b + 6)))
+    (big : 12 < b) (small : 3 * a ≤ b) (h : Bias D v (1 / 2 ^ (a + ridge b + 6)))
     (inside : ∀ i, v i ∈ D) (support : ∀ i, v i ∈ S ∨ v i = 0) :
     Ready T D P Q b a S := by
   by_cases lower : Feasible T D P Q (b - 1)
@@ -47,7 +47,7 @@ theorem from_bias [Fintype E] [Fintype F] {I : Type} [Fintype I] [Nonempty I] {v
   omega
 
 omit [FiniteDimensional F2 F] [FiniteDimensional F2 G] in
-theorem short {W : Plane E} (small : b ≤ 32) (sub : W ≤ D) (dim : a < finrank F2 W)
+theorem short {W : Plane E} (small : b ≤ 12) (sub : W ≤ D) (dim : a < finrank F2 W)
     (test : ∀ x ∈ W, x ≠ 0 → x ∈ S ∧ 0 < rk (T x) P Q) :
     Hit T D P Q b a S := by
   intro X x low
@@ -72,7 +72,7 @@ def route (T : Form E F G) (p : Picks E F G) (q : Picks F E G) (s : Picks G E F)
     ℕ → ℕ → Plane E → Plane F → Plane G → Prop
   | 0, b, D, P, Q => stop T D P Q b
   | t + 1, b, D, P, Q => stop T D P Q b ∨
-      (32 < b ∧ route T p q s t (b - 1) D P Q) ∨
+      (12 < b ∧ route T p q s t (b - 1) D P Q) ∨
       move T P Q b (p D P Q b) (fun i U V => route T p q s t i D U V) ∨
       move T.flip D Q b (q P D Q b) (fun i U V => route T p q s t i U P V) ∨
       move (third T) D P b (s Q D P b) (fun i U V => route T p q s t i U V Q)
